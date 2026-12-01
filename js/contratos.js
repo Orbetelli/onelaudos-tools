@@ -493,6 +493,8 @@ var Contratos = {
             '<h2>' + (editando ? (st === 'ativo' || st === 'encerrado' ? 'Editar contrato' : 'Editar proposta') : 'Nova proposta') + '</h2>' +
             (this.podeGerir && st === 'ativo' ? '<p class="ct-info">Contrato ativo: as mudanças ficam registradas no histórico com os valores antigos e novos.</p>' : '') +
             (!this.podeGerir && st === 'aguardando' ? '<p class="ct-info">Ao salvar, a proposta volta para elaboração até você enviar de novo para aprovação.</p>' : '') +
+            '<div class="qr-barra"><button type="button" class="sec" id="fQuadro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg> Colar quadro resumo</button>' +
+              '<span class="tag">Preenche cliente, início, exames e contatos a partir do Excel do comercial.</span></div>' +
             '<form id="ctForm" class="ct-form" novalidate>' +
             '<fieldset><legend>Cliente</legend>' +
               '<div class="ct-cli-escolha"><input type="search" id="fCliBusca" placeholder="Buscar cliente por nome ou CNPJ" autocomplete="off"' + (cliente ? ' hidden' : '') + '>' +
@@ -620,6 +622,63 @@ var Contratos = {
         m.querySelector('#fAddPreco').onclick = function () { precos.push({ modalidade: '', valor: '' }); desenharPrecos(); tbody.querySelector('tr:last-child input').focus(); };
         desenharPrecos();
         desenharCliente();
+
+        // --- quadro resumo do comercial (Excel) ---
+        m.querySelector('#fQuadro').onclick = function () {
+            if (typeof QuadroResumo === 'undefined') { self.erro('Falta o arquivo js/quadro-resumo.js no site.'); return; }
+            var q = null;
+            var mq = self.modal('<h2>Quadro resumo</h2>' +
+                '<p class="tag">No Excel, selecione o quadro inteiro (Ctrl+A), copie (Ctrl+C) e cole aqui (Ctrl+V). Ou escolha o arquivo.</p>' +
+                '<textarea id="qrTexto" class="qr-texto" rows="6" placeholder="Cole aqui o quadro resumo…"></textarea>' +
+                '<div class="qr-acoes"><label class="btn sec">Escolher arquivo .xlsx<input type="file" id="qrArq" accept=".xlsx,.xls" hidden></label><span class="tag" id="qrArqNome"></span></div>' +
+                '<div id="qrPrevia"></div><p class="at-login-msg" id="qrMsg" role="alert"></p>' +
+                '<div class="ct-acoes-form"><button type="button" id="qrPreencher" disabled>Preencher o formulário</button></div>', true);
+            var previa = mq.querySelector('#qrPrevia'), qmsg = mq.querySelector('#qrMsg'), bt = mq.querySelector('#qrPreencher');
+            var mostrar = function (grade) {
+                qmsg.textContent = '';
+                q = QuadroResumo.ler(grade);
+                var achou = q.cnpj || q.razao_social || q.nome_fantasia;
+                if (!achou) { previa.innerHTML = ''; bt.disabled = true; qmsg.textContent = 'Não encontrei o quadro resumo aqui. Confira se copiou desde "QUADRO RESUMO" até o fim.'; return; }
+                previa.innerHTML = '<h3 class="qr-tit">O que eu entendi</h3>' + QuadroResumo.previaHtml(q);
+                bt.disabled = false;
+            };
+            var t;
+            mq.querySelector('#qrTexto').addEventListener('input', function (e) {
+                clearTimeout(t); t = setTimeout(function () { if (e.target.value.trim()) mostrar(QuadroResumo.deTexto(e.target.value)); }, 200);
+            });
+            mq.querySelector('#qrArq').onchange = function (e) {
+                var f = e.target.files[0]; if (!f) return;
+                mq.querySelector('#qrArqNome').textContent = f.name;
+                QuadroResumo.deArquivo(f).then(mostrar).catch(function (e2) { qmsg.textContent = e2.message; });
+            };
+            mq.querySelector('#qrTexto').focus();
+            bt.onclick = function () {
+                if (!q) return;
+                // Início, exames e observações
+                if (q.inicio_iso) m.querySelector('#fInicio').value = q.inicio_iso;
+                var comValor = q.precos.filter(function (p) { return p.valor; });
+                if (comValor.length) {
+                    precos = comValor.map(function (p) { return { modalidade: p.modalidade, descricao: p.descricao, valor: CtUtil.valor(p.valor), valor_urgencia: p.valor_urgencia ? CtUtil.valor(p.valor_urgencia) : '' }; });
+                    desenharPrecos();
+                }
+                var obs = m.querySelector('#fObs'), txt = QuadroResumo.textoObs(q);
+                if (txt) obs.value = obs.value.replace(/(^|\n)Quadro resumo[\s\S]*$/, '').trim() + (obs.value.trim() ? '\n\n' : '') + txt;
+                obs.rows = Math.min(14, Math.max(4, obs.value.split('\n').length));
+                mq.fechar();
+                // Cliente: já cadastrado (pelo CNPJ) ou cadastro novo já preenchido
+                var cnpj = q.cnpj && CtUtil.cnpjValido(q.cnpj) ? CtUtil.cnpjNormal(q.cnpj) : '';
+                var nome = q.nome_fantasia || q.razao_social || '';
+                ContratosDados.buscarClientes(cnpj || nome).then(function (l) {
+                    var achado = (l || []).find(function (c) { return cnpj ? c.cnpj === cnpj : CtUtil.chave(c.nome) === CtUtil.chave(nome); });
+                    if (achado) { cliente = achado; unidadesSel = []; desenharCliente(); self.aviso('Quadro resumo aplicado. Cliente já cadastrado: ' + achado.nome + '.'); return; }
+                    var op = q.contatos.operacional || {};
+                    self.formCliente({ nome: nome, razao_social: q.razao_social, cnpj: cnpj || CtUtil.soDigitos(q.cnpj || ''), endereco: q.endereco, cidade: q.cidade, uf: q.uf,
+                                       contato_nome: op.nome, contato_fone: op.fone, contato_email: op.email },
+                        function (id, dados) { cliente = { id: id, nome: dados.nome, cnpj: CtUtil.cnpjNormal(dados.cnpj) }; unidadesSel = []; desenharCliente(); });
+                    self.aviso(q.cnpj && !cnpj ? 'Atenção: o CNPJ do quadro (' + q.cnpj + ') não é válido. Confira com o comercial.' : 'Quadro resumo aplicado. Confira e salve o cadastro do cliente novo (falta só o CEP).', q.cnpj && !cnpj ? 'erro' : undefined);
+                }).catch(function (e2) { self.erro(e2); });
+            };
+        };
 
         // --- salvar ---
         m.querySelectorAll('[data-salvar]').forEach(function (b) {

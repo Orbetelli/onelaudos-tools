@@ -1055,3 +1055,13 @@ table{border-radius:12px}
 .ip-com{flex:1;min-height:0;overflow:auto}
 .ip-com-card{width:100%;text-align:left;color:var(--txt);font:inherit;cursor:pointer;min-height:0}
 .ip-com-dica{margin:-2px 4px 8px}
+/* Quadro resumo (colar do Excel) */
+.qr-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;background:var(--suave)}
+.qr-barra button{display:inline-flex;align-items:center;gap:6px}
+.qr-texto{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-height:120px}
+.qr-acoes{display:flex;align-items:center;gap:10px;margin:10px 0}
+.qr-acoes .btn{cursor:pointer}
+.qr-tit{margin:14px 0 8px;font-size:15px}
+.qr-previa{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.qr-previa h4{margin:14px 0 6px;font-size:13.5px}
+.qr-lista{margin:0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:3px}
