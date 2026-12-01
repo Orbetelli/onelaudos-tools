@@ -26,7 +26,7 @@ var ImplantacaoPagina = {
         Auth.estado().then(function (st) {
             if (location.hash.indexOf('#/implantacao') !== 0) return;
             if (st === 'demo') {
-                el.innerHTML = '<div class="ct-sem"><h1>🏗 Implantação</h1><p class="vazio">As implantações precisam do login (Supabase configurado no <code>js/config.js</code>).</p></div>';
+                el.innerHTML = '<div class="ct-sem"><h1>Implantação</h1><p class="vazio">As implantações precisam do login (Supabase configurado no <code>js/config.js</code>).</p></div>';
                 return;
             }
             if (st === 'deslogado') return Atendimento.telaLogin.call(ctx, el);
@@ -38,19 +38,18 @@ var ImplantacaoPagina = {
     abrir: function (el) {
         var self = this, p = Auth.perfil(), esc = Docs.esc.bind(Docs);
         if (!ImplantacaoPagina.temAcesso(p)) {
-            el.innerHTML = '<div class="ct-sem"><h1>🏗 Implantação</h1><p class="vazio">As implantações são da equipe de Implantação. Se você precisa de acesso, fale com o administrador.</p></div>';
+            el.innerHTML = '<div class="ct-sem"><h1>Implantação</h1><p class="vazio">As implantações são da equipe de Implantação. Se você precisa de acesso, fale com o administrador.</p></div>';
             return;
         }
         if (typeof Implantacoes === 'undefined') {
-            el.innerHTML = '<div class="ct-sem"><h1>🏗 Implantação</h1><p class="vazio">Falta o arquivo <code>js/implantacoes.js</code> no site (e a linha dele no <code>index.html</code>).</p></div>';
+            el.innerHTML = '<div class="ct-sem"><h1>Implantação</h1><p class="vazio">Falta o arquivo <code>js/implantacoes.js</code> no site (e a linha dele no <code>index.html</code>).</p></div>';
             return;
         }
         var ini = p.nome.split(/\s+/).map(function (x) { return x[0]; }).join('').slice(0, 2).toUpperCase();
         el.innerHTML =
             '<div class="ip">' +
-              '<header class="ct-topo"><h1>🏗 Implantação</h1><span class="tag" id="ipResumo"></span><span class="ct-espaco"></span>' +
-                '<a class="btn sec ip-link" href="#/atendimento">💬 Atendimento</a>' +
-                '<span class="at-eu" title="' + esc(p.nome) + '"><span class="at-avatar">' + esc(ini) + '</span></span>' +
+              '<header class="ct-topo ip-topo"><h1>Implantação</h1><span class="ip-resumo" id="ipResumo"></span><span class="ct-espaco"></span>' +
+                '<a class="btn sec ip-link" href="#/atendimento">Atendimento</a>' +
                 '<button type="button" class="sec" id="ipSair">Sair</button></header>' +
               '<div class="im-vista" id="ipVista"></div>' +
             '</div>';
@@ -79,12 +78,13 @@ var ImplantacaoAviso = (function () {
         s.textContent = novas > 99 ? '99+' : String(novas);
         s.hidden = !novas;
         a.title = novas ? novas + ' implantação(ões) nova(s), ainda não iniciada(s)' : '';
-        var g = a.closest('.menu-grupo'), sm = g && g.querySelector('summary');
+        var g = a.closest('.menu-grupo'), sm = g && document.querySelector('#menu .rail-item[data-rail="' + g.dataset.grupo + '"]');
         if (sm) {
             var sb = sm.querySelector('.menu-badge');
             if (!sb) { sb = document.createElement('span'); sb.className = 'menu-badge'; sm.appendChild(sb); }
             sb.textContent = s.textContent; sb.hidden = !novas; sm.title = a.title;
         }
+        document.dispatchEvent(new CustomEvent('implantacoes-novas', { detail: novas }));
         var r = document.getElementById('ipResumo');
         if (r) r.textContent = novas ? novas + ' nova' + (novas > 1 ? 's' : '') + ' aguardando início' : '';
     }

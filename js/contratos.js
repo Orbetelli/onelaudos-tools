@@ -87,8 +87,7 @@ var Contratos = {
                 '<button type="button" data-aba="importar">Importar</button>' +
               '</nav>' +
               '<span class="ct-espaco"></span>' +
-              '<button type="button" id="ctNovo">+ Nova proposta</button>' +
-              '<span class="at-eu" title="' + esc(nome) + '"><span class="at-avatar">' + esc(nome.split(/\s+/).map(function (x) { return x[0]; }).join('').slice(0, 2).toUpperCase()) + '</span></span>' +
+              '<button type="button" id="ctNovo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Nova proposta</button>' +
               (rotPapel ? '<span class="at-papel">' + rotPapel + '</span>' : '') +
               (this.demo ? '' : '<button type="button" class="sec" id="ctSair">Sair</button>') +
             '</header>' +
@@ -338,9 +337,9 @@ var Contratos = {
     },
     implantacaoHtml: function (st, impl) {
         var IM = { planejada: 'Planejada', andamento: 'Em andamento', pausada: 'Pausada', concluida: 'Concluída' };
-        if (!impl) return st === 'ativo' ? '<div class="ct-info">🏗 Aprovado. A implantação é criada para o time de Implantação quando o <code>13_contratos_implantacao.sql</code> estiver instalado.</div>' : '';
+        if (!impl) return st === 'ativo' ? '<div class="ct-info">Aprovado. A implantação é criada para o time de Implantação quando o <code>13_contratos_implantacao.sql</code> estiver instalado.</div>' : '';
         var esc = Docs.esc.bind(Docs), pend = impl.pendencia;
-        return '<div class="ct-impl-box"><div class="ct-impl"><div><b>🏗 Implantação: ' + (IM[impl.status] || impl.status) + '</b>' +
+        return '<div class="ct-impl-box"><div class="ct-impl"><div><b>Implantação: ' + (IM[impl.status] || impl.status) + '</b>' +
             '<span class="tag">' + impl.feitos + ' de ' + impl.itens + ' etapas · ' + (impl.responsavel ? 'responsável: ' + esc(impl.responsavel) : 'ainda sem responsável') + '</span></div>' +
             '<div class="im-barra"><i style="width:' + (impl.pct || 0) + '%"></i></div><strong>' + (impl.pct || 0) + '%</strong>' +
             '<button type="button" class="sec" id="ctAcompBtn">Ver acompanhamento</button></div>' +
@@ -369,7 +368,7 @@ var Contratos = {
             }).join('');
             box.innerHTML =
                 '<div class="ct-ac-grid">' + (un || '<p class="tag">Sem unidades.</p>') + '</div>' +
-                '<div class="im-acomp"><div class="im-acomp-topo"><strong>💬 Acompanhamento</strong><span class="tag">o time de Implantação registra aqui; você também pode comentar</span></div>' +
+                '<div class="im-acomp"><div class="im-acomp-topo"><strong>Acompanhamento</strong><span class="tag">o time de Implantação registra aqui; você também pode comentar</span></div>' +
                 '<form class="im-acomp-form" id="ctComForm"><textarea rows="2" placeholder="Ex.: Falei com o cliente, ele libera o acesso amanhã às 9h."></textarea>' +
                 '<div class="im-acomp-acoes"><span></span><button type="submit">Comentar</button></div></form>' +
                 (coms ? '<ol class="im-coments">' + coms + '</ol>' : '<p class="tag">Nenhum registro ainda.</p>') + '</div>';
@@ -448,7 +447,7 @@ var Contratos = {
             var intocada = im.status === 'planejada' && !im.feitos && !im.responsavel;
             comImpl = intocada;
             box.className = 'ct-info';
-            box.innerHTML = '🏗 Este contrato já virou implantação (' + esc(IM[im.status] || im.status) + (im.responsavel ? ', com ' + esc(im.responsavel) : '') + (im.feitos ? ', ' + im.feitos + ' itens feitos' : '') + ').' +
+            box.innerHTML = 'Este contrato já virou implantação (' + esc(IM[im.status] || im.status) + (im.responsavel ? ', com ' + esc(im.responsavel) : '') + (im.feitos ? ', ' + im.feitos + ' itens feitos' : '') + ').' +
                 '<label class="pw-check"><input type="checkbox" id="apImplCb"' + (intocada ? ' checked' : '') + '> Apagar também a implantação</label>' +
                 '<span class="tag">Desmarcado: a implantação continua para o time de Implantação, só sem o contrato.</span>';
             box.querySelector('#apImplCb').onchange = function (e) { comImpl = e.target.checked; };

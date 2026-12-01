@@ -411,6 +411,18 @@ const AtendimentoSom = (function () {
     };
 })();
 
+
+// Ícones do painel (traço, herdam a cor do texto)
+var AtIco = {
+    p: { menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', recolher: '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
+         sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>', sinoOff: '<path d="M6 8a6 6 0 0 1 9.3-5M18 8c0 7 3 8 3 8H8M10 20a2 2 0 0 0 4 0M3 3l18 18"/>',
+         lista: '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2M9 12h6M9 16h4"/>',
+         estrela: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', teste: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+         clipe: '<path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>', raio: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+         cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', mais: '<path d="M12 5v14M5 12h14"/>', sair: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>' },
+    svg: function (k, n) { return '<svg class="at-ico" width="' + (n || 16) + '" height="' + (n || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + this.p[k] + '</svg>'; }
+};
+
 const Atendimento = {
     setor: 'impl',
     sel: null,
@@ -580,14 +592,14 @@ const Atendimento = {
                   this.setores.map(function (st) { return '<button type="button" data-setor="' + st + '">' + (st === 'med' ? 'Suporte Médico' : 'Implantação') + '</button>'; }).join('') +
                 '</div>' +
                 '<span class="at-equipe" id="atEquipe"></span>' +
-                (this.demo ? '' : '<button type="button" class="sec at-menu-btn" id="atCadastros" title="Cadastros recebidos">📋 <span class="at-badge hidden" id="atCadBadge">0</span></button>') +
-                '<button type="button" class="sec at-menu-btn" id="atAvaliacoes" title="Avaliações">⭐</button>' +
+                (this.demo ? '' : '<button type="button" class="sec at-menu-btn" id="atCadastros" title="Cadastros recebidos" aria-label="Cadastros recebidos">' + AtIco.svg('lista') + '<span class="at-badge hidden" id="atCadBadge">0</span></button>') +
+                '<button type="button" class="sec at-menu-btn" id="atAvaliacoes" title="Avaliações" aria-label="Avaliações">' + AtIco.svg('estrela') + '</button>' +
                 '<button type="button" class="sec at-menu-btn" id="atSom"></button>' +
-                (this.chamadosReais ? '<button type="button" id="atNovoChamado" title="Registrar um atendimento que chegou pelo WhatsApp normal, telefone, e-mail...">+ Novo chamado</button>' : '') +
-                '<button type="button" class="sec" id="atSimular" title="Cria um chamado de teste na fila, como se um cliente tivesse chamado">🧪 Simular</button>' +
+                (this.chamadosReais ? '<button type="button" id="atNovoChamado" title="Registrar um atendimento que chegou pelo WhatsApp normal, telefone, e-mail...">' + AtIco.svg('mais') + ' Novo chamado</button>' : '') +
+                '<button type="button" class="sec" id="atSimular" title="Cria um chamado de teste na fila, como se um cliente tivesse chamado">' + AtIco.svg('teste') + ' Simular</button>' +
                 '<span class="at-eu" title="' + nome + '"><span class="at-avatar">' + iniciais + '</span>' +
                   (this.ehAdmin && !this.demo ? '<span class="at-papel">Admin</span>' : '') + '</span>' +
-                (this.demo ? '' : '<button type="button" class="sec at-menu-btn" id="atSair">Sair</button>') +
+                (this.demo ? '' : '<button type="button" class="sec at-menu-btn" id="atSair" title="Sair">' + AtIco.svg('sair') + ' Sair</button>') +
               '</div>' +
               '<div class="at-colunas">' +
                 '<section class="at-col" id="atColMeus" aria-label="Seus chamados"><div class="at-col-topo"><h2>Seus chamados</h2><span class="at-conta" id="atContaMeus"></span></div><div class="at-lista" id="atMeus"></div></section>' +
@@ -611,18 +623,18 @@ const Atendimento = {
                   '<div class="at-envio-box" id="atEnvio">' +
                     '<div class="at-modos" role="tablist" aria-label="Tipo de mensagem">' +
                       '<button type="button" class="ativo" data-modo="cliente" role="tab" aria-selected="true">Responder ao cliente</button>' +
-                      '<button type="button" data-modo="interna" role="tab" aria-selected="false">🔒 Nota interna</button>' +
-                      '<button type="button" data-modo="cliente-teste" role="tab" aria-selected="false" class="hidden" title="Só em chamados de teste: escreve como se fosse o cliente (para testar respostas e a pesquisa de satisfação)">🧪 Como cliente (teste)</button>' +
+                      '<button type="button" data-modo="interna" role="tab" aria-selected="false">' + AtIco.svg('cadeado', 14) + ' Nota interna</button>' +
+                      '<button type="button" data-modo="cliente-teste" role="tab" aria-selected="false" class="hidden" title="Só em chamados de teste: escreve como se fosse o cliente (para testar respostas e a pesquisa de satisfação)">' + AtIco.svg('teste', 14) + ' Como cliente (teste)</button>' +
                     '</div>' +
                     '<div class="at-rapidas hidden" id="atRapidasMenu" role="listbox" aria-label="Respostas rápidas"></div>' +
                     '<div class="at-anexo hidden" id="atAnexo"><img id="atAnexoImg" alt="Imagem a enviar"><span id="atAnexoNome"></span>' +
                       '<button type="button" class="sec" id="atAnexoTirar" aria-label="Remover imagem">✕</button></div>' +
                   '<div class="at-envio">' +
                     '<input type="file" id="atArquivo" accept="image/png,image/jpeg,image/gif,image/webp" class="at-oculto">' +
-                    '<label for="atArquivo" class="at-clipe" title="Anexar imagem (ou cole com Ctrl+V)" aria-label="Anexar imagem">📎</label>' +
+                    '<label for="atArquivo" class="at-clipe" title="Anexar imagem (ou cole com Ctrl+V)" aria-label="Anexar imagem">' + AtIco.svg('clipe', 18) + '</label>' +
                     '<label for="atTexto" class="at-oculto">Mensagem</label>' +
                     '<textarea id="atTexto" rows="1" placeholder="Digite sua resposta e pressione Enter" autocomplete="off"></textarea>' +
-                    '<button type="button" class="sec at-raio" id="atRapidas" title="Respostas rápidas (digite / no campo)" aria-label="Respostas rápidas" aria-haspopup="listbox">⚡</button>' +
+                    '<button type="button" class="sec at-raio" id="atRapidas" title="Respostas rápidas (digite / no campo)" aria-label="Respostas rápidas" aria-haspopup="listbox">' + AtIco.svg('raio', 18) + '</button>' +
                     '<button type="button" id="atEnviar" aria-label="Enviar mensagem">Enviar</button>' +
                   '</div>' +
                   '</div>' +
@@ -639,7 +651,7 @@ const Atendimento = {
         var btnMenu = el.querySelector('#atMenu');
         var aplicarMenu = function (recolhido) {
             document.body.classList.toggle('menu-recolhido', recolhido);
-            btnMenu.textContent = recolhido ? '☰' : '«';
+            btnMenu.innerHTML = AtIco.svg(recolhido ? 'menu' : 'recolher');
             btnMenu.title = recolhido ? 'Mostrar menu' : 'Recolher menu';
             btnMenu.setAttribute('aria-expanded', String(!recolhido));
             try { localStorage.setItem('at-menu-recolhido', recolhido ? '1' : '0'); } catch (e) {}
@@ -658,7 +670,7 @@ const Atendimento = {
         var btnSom = el.querySelector('#atSom');
         var mostrarSom = function () {
             var on = AtendimentoSom.ligado();
-            btnSom.textContent = on ? '🔔' : '🔕';
+            btnSom.innerHTML = AtIco.svg(on ? 'sino' : 'sinoOff');
             btnSom.title = on ? 'Som ligado (clique para desligar)' : 'Som desligado (clique para ligar)';
             btnSom.setAttribute('aria-pressed', String(on));
         };

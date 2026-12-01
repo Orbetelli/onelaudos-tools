@@ -103,16 +103,15 @@ const Implantacoes = (function () {
         var cards = lista.length ? lista.map(function (i) {
             var p = progressoImpl(i.id), n = unidadesDe(i.id).length;
             return '<button type="button" class="im-card' + (i.id === sel ? ' ativo' : '') + '" data-im="abrir" data-id="' + i.id + '">' +
-                '<span class="im-card-topo"><strong>' + (i.contrato_id ? '<span title="Veio de um contrato aprovado">📑</span> ' : '') + esc(i.cliente) + '</strong><span class="im-st im-st-' + i.status + '">' + STATUS[i.status] + '</span></span>' +
+                '<span class="im-card-topo"><strong>' + esc(i.cliente) + '</strong><span class="im-st im-st-' + i.status + '">' + STATUS[i.status] + '</span></span>' +
                 '<span class="tag">' + n + ' unidade' + (n !== 1 ? 's' : '') + ' · ' + p.feitos + '/' + p.total + ' itens · ' + (i.responsavel_nome ? esc(i.responsavel_nome) : '<b class="im-semresp">sem responsável</b>') + '</span>' +
-                (pendencia(i.id) ? '<span class="im-card-pend">⏳ ' + esc(pendencia(i.id).texto) + '</span>' : '') +
+                (pendencia(i.id) ? '<span class="im-card-pend im-kpend">' + esc(pendencia(i.id).texto) + '</span>' : '') +
                 barra(p) + '</button>';
         }).join('') : '<p class="at-vazio">Nenhuma implantação ' + (filtro === 'concluidas' ? 'concluída.' : 'em aberto. Clique em "+ Nova implantação".') + '</p>';
 
         el.innerHTML =
             '<section class="im-lista" aria-label="Implantações">' +
-              '<div class="im-lista-topo"><h2>🏗 Implantações</h2><button type="button" data-im="nova">+ Nova implantação</button></div>' +
-              '<button type="button" class="sec im-modo" data-im="modo" data-modo="quadro">▦ Ver quadro</button>' +
+              '<div class="im-lista-topo">' + abasModo('lista') + '<button type="button" data-im="nova">+ Nova</button></div>' +
               '<select data-im="filtro" aria-label="Filtro"><option value="abertas">Em aberto</option><option value="concluidas">Concluídas</option><option value="todas">Todas</option></select>' +
               '<div class="im-cards">' + cards + '</div>' +
             '</section>' +
@@ -219,19 +218,24 @@ const Implantacoes = (function () {
                ' <span class="tag">' + quando(c.criado_em) + '</span></div><p>' + esc(c.texto) + '</p></li>';
     }
 
+    function abasModo(atual) {
+        return '<div class="im-abas" role="tablist" aria-label="Visualização">' + [['quadro', 'Quadro'], ['lista', 'Lista']].map(function (m) {
+            return '<button type="button" role="tab" aria-selected="' + (m[0] === atual) + '" class="' + (m[0] === atual ? 'ativo' : '') + '" data-im="modo" data-modo="' + m[0] + '">' + m[1] + '</button>';
+        }).join('') + '</div>';
+    }
     // ---------- Quadro (kanban) ----------
-    var COLUNAS = [['planejada', '🆕 Nova'], ['andamento', '🔧 Em andamento'], ['concluida', '✅ Concluída']];
-    var COLUNAS_INT = [['pendente', '🔗 A integrar'], ['concluida', '✅ Integrada']];
+    var COLUNAS = [['planejada', 'Nova'], ['andamento', 'Em andamento'], ['concluida', 'Concluída']];
+    var COLUNAS_INT = [['pendente', 'A integrar'], ['concluida', 'Integrada']];
     function colunaDe(i) { return i.status === 'pausada' ? 'andamento' : i.status; }
     function cardQuadro(i) {
         var p = progressoImpl(i.id), n = unidadesDe(i.id).length, pend = pendencia(i.id), k = COLUNAS.findIndex(function (c) { return c[0] === colunaDe(i); });
         return '<div class="im-kcard" draggable="true" data-quadro="impl" data-id="' + i.id + '" tabindex="0">' +
-            '<div class="im-kcard-topo"><strong>' + (i.contrato_id ? '📑 ' : '') + esc(i.cliente) + '</strong>' + (i.status === 'pausada' ? '<span class="im-st im-st-pausada">Pausada</span>' : '') + '</div>' +
-            '<span class="tag">' + n + ' unidade' + (n !== 1 ? 's' : '') + ' · ' + p.feitos + '/' + p.total + ' · ' + (i.responsavel_nome ? esc(i.responsavel_nome) : '<b class="im-semresp">sem responsável</b>') + '</span>' +
+            '<div class="im-kcard-topo"><strong>' + esc(i.cliente) + '</strong>' + (i.status === 'pausada' ? '<span class="im-st im-st-pausada">Pausada</span>' : '') + '</div>' +
+            '<div class="im-kchips">' + (i.contrato_id ? '<span class="im-kchip" title="Veio de um contrato aprovado">Contrato</span>' : '') + (i.integracao_status ? '<span class="im-kchip im-kchip-int">Integração · ' + esc(i.integracao_sistema || '—') + (i.integracao_status === 'concluida' ? ' ✓' : '') + '</span>' : '') + '</div>' +
+            (pend ? '<span class="im-card-pend im-kpend">' + esc(pend.texto) + '</span>' : '') +
             barra(p) +
-            (!i.responsavel_id ? '<button type="button" class="im-pegar im-pegar-mini" data-im="pegar" data-id="' + i.id + '">🙋 Pegar</button>' : '') +
-            (i.integracao_status ? '<span class="im-ktag">🔗 ' + esc(i.integracao_sistema || 'integração') + (i.integracao_status === 'concluida' ? ' ✓' : '') + '</span>' : '') +
-            (pend ? '<span class="im-card-pend">⏳ ' + esc(pend.texto) + '</span>' : '') +
+            '<div class="im-kresp">' + (i.responsavel_id ? '<span class="im-kavatar" title="' + esc(i.responsavel_nome || '') + '">' + esc(String(i.responsavel_nome || '?').split(/\s+/).map(function (x) { return x[0]; }).join('').slice(0, 2).toUpperCase()) + '</span><span>' + esc(i.responsavel_nome || '') + '</span>' : '<button type="button" class="im-pegar im-pegar-mini" data-im="pegar" data-id="' + i.id + '">Pegar</button>') +
+              '<span class="im-kmeta">' + n + ' unid. · ' + p.feitos + '/' + p.total + '</span></div>' +
             '<div class="im-kmover">' +
               (k > 0 ? '<button type="button" class="at-link" data-im="mover" data-id="' + i.id + '" data-para="' + COLUNAS[k - 1][0] + '" title="Voltar para ' + COLUNAS[k - 1][1] + '">◀</button>' : '<span></span>') +
               '<button type="button" class="at-link" data-im="abrir-lista" data-id="' + i.id + '">abrir</button>' +
@@ -241,7 +245,7 @@ const Implantacoes = (function () {
     function cardIntegracao(i) {
         var feito = i.integracao_status === 'concluida';
         return '<div class="im-kcard im-kcard-int" draggable="true" data-quadro="int" data-id="' + i.id + '" tabindex="0">' +
-            '<strong>🔗 Integração com ' + esc(i.integracao_sistema || '—') + '</strong>' +
+            '<strong>Integração com ' + esc(i.integracao_sistema || '—') + '</strong>' +
             '<span class="tag">' + esc(i.cliente) + (i.responsavel_nome ? ' · ' + esc(i.responsavel_nome) : '') + '</span>' +
             (feito && i.integracao_concluida_em ? '<span class="tag">integrada em ' + quando(i.integracao_concluida_em) + '</span>' : '') +
             '<div class="im-kmover">' +
@@ -254,21 +258,21 @@ const Implantacoes = (function () {
         var recente = function (i) { return !i.concluida_em || (Date.now() - new Date(i.concluida_em).getTime()) < 30 * 86400000; };
         var cols = COLUNAS.map(function (c) {
             var l = dados.implantacoes.filter(function (i) { return colunaDe(i) === c[0] && (c[0] !== 'concluida' || recente(i)); });
-            return '<section class="im-kcol" data-quadro="impl" data-col="' + c[0] + '"><h3>' + c[1] + ' <span class="at-conta">' + l.length + '</span></h3>' +
+            return '<section class="im-kcol" data-quadro="impl" data-col="' + c[0] + '"><h3><i class="im-dot im-dot-' + c[0] + '"></i>' + c[1] + ' <span class="im-kconta">' + l.length + '</span></h3>' +
                    (c[0] === 'concluida' ? '<p class="tag">últimos 30 dias</p>' : '') +
                    '<div class="im-kcards">' + (l.map(cardQuadro).join('') || '<p class="im-kvazio">Arraste para cá</p>') + '</div></section>';
         }).join('');
         var comInt = dados.implantacoes.filter(function (i) { return i.integracao_status; });
         var colsInt = COLUNAS_INT.map(function (c) {
             var l = comInt.filter(function (i) { return i.integracao_status === c[0] && (c[0] !== 'concluida' || !i.integracao_concluida_em || (Date.now() - new Date(i.integracao_concluida_em).getTime()) < 30 * 86400000); });
-            return '<section class="im-kcol" data-quadro="int" data-col="' + c[0] + '"><h3>' + c[1] + ' <span class="at-conta">' + l.length + '</span></h3>' +
+            return '<section class="im-kcol" data-quadro="int" data-col="' + c[0] + '"><h3><i class="im-dot im-dot-int-' + c[0] + '"></i>' + c[1] + ' <span class="im-kconta">' + l.length + '</span></h3>' +
                    '<div class="im-kcards">' + (l.map(cardIntegracao).join('') || '<p class="im-kvazio">Arraste para cá</p>') + '</div></section>';
         }).join('');
         return '<div class="im-quadro">' +
-            '<div class="im-quadro-topo"><h2>🏗 Implantações</h2><span class="tag">Arraste os cards para mudar a etapa (ou use ◀ ▶).</span>' +
-              '<span class="ct-espaco"></span><button type="button" class="sec" data-im="modo" data-modo="lista">☰ Ver lista</button><button type="button" data-im="nova">+ Nova implantação</button></div>' +
+            '<div class="im-quadro-topo">' + abasModo('quadro') + '<span class="tag">Arraste os cards para mudar a etapa (ou use ◀ ▶).</span>' +
+              '<span class="ct-espaco"></span><button type="button" data-im="nova">+ Nova implantação</button></div>' +
             '<div class="im-kanban">' + cols + '</div>' +
-            (comInt.length ? '<h2 class="im-quadro-sub">🔗 Integrações</h2><p class="tag">Implantações com Worklist + integração. Ao mover para <b>Integrada</b>, o item da integração é marcado no checklist.</p>' +
+            (comInt.length ? '<h2 class="im-quadro-sub">Integrações</h2><p class="tag">Implantações com Worklist + integração. Ao mover para <b>Integrada</b>, o item da integração é marcado no checklist.</p>' +
                 '<div class="im-kanban im-kanban-int">' + colsInt + '</div>' : '') +
             '</div>';
     }

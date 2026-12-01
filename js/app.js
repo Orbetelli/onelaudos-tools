@@ -1,17 +1,20 @@
 const app = document.getElementById('app');
 
 async function downloads(){
-  app.innerHTML = '<h1>Downloads</h1><input type="search" id="q" placeholder="Buscar documento..."><div id="res"></div>';
-  const res = app.querySelector('#res');
-  let lista = [];
+  app.innerHTML = '<h1>Downloads</h1><p class="pg-sub">Guias e tutoriais para baixar e enviar ao cliente.</p><div class="dl-barra"><input type="search" id="q" placeholder="Buscar documento..." aria-label="Buscar documento"><div class="pw-tabs dl-filtros" role="tablist" id="dlCats"></div></div><div id="res" class="dl-lista"></div>';
+  const res = app.querySelector('#res'), cats = app.querySelector('#dlCats');
+  let lista = [], cat = '', q = '';
   try { lista = await Docs.load('downloads/manifest.json'); } catch(e){ res.innerHTML = `<p class="vazio">${Docs.esc(e.message)}</p>`; return; }
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const mostrar = q => {
-    const f = lista.filter(d => !q || norm(d.titulo + ' ' + d.categoria).includes(q));
-    res.innerHTML = f.length ? f.map(d => `<div class="card"><h3>${Docs.esc(d.titulo)}</h3><div class="tag">${Docs.esc(d.categoria)}</div><p><a class="btn" href="downloads/${encodeURIComponent(d.arquivo)}" download>Baixar ${Docs.esc(d.arquivo.split('.').pop().toUpperCase())}</a></p></div>`).join('') : '<p class="vazio">Nada encontrado.</p>';
+  const categorias = [...new Set(lista.map(d => d.categoria).filter(Boolean))];
+  const abas = () => { cats.innerHTML = ['', ...categorias].map(c => `<button type="button" class="pw-tab${c === cat ? ' active' : ''}" data-cat="${Docs.esc(c)}">${Docs.esc(c || 'Todos')}</button>`).join(''); };
+  const mostrar = () => {
+    const f = lista.filter(d => (!cat || d.categoria === cat) && (!q || norm(d.titulo + ' ' + d.categoria).includes(q)));
+    res.innerHTML = f.length ? f.map(d => { const ext = d.arquivo.split('.').pop().toUpperCase(); return `<div class="dl-item"><span class="dl-tipo">${Docs.esc(ext)}</span><span class="dl-info"><strong>${Docs.esc(d.titulo)}</strong><small>${Docs.esc(d.categoria || '')}</small></span><a class="btn sec" href="downloads/${encodeURIComponent(d.arquivo)}" download>Baixar</a></div>`; }).join('') : '<p class="vazio">Nada encontrado.</p>';
   };
-  mostrar('');
-  app.querySelector('#q').addEventListener('input', e => mostrar(norm(e.target.value.trim())));
+  abas(); mostrar();
+  cats.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; abas(); mostrar(); });
+  app.querySelector('#q').addEventListener('input', e => { q = norm(e.target.value.trim()); mostrar(); });
 }
 
 // Cada rota recebe "param": o que vem depois da rota no endereço (ex.: #/guia/internet-conexao abre essa seção)
@@ -52,41 +55,87 @@ function navegar(){
   try { param = decodeURIComponent(param); } catch (e) {}
   try { Promise.resolve((rotas[nome] || rotas.home)(param)).catch(mostrarErro); }
   catch (e) { mostrarErro(e); }
-  document.querySelectorAll('#menu a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + nome));
-  if (window.MenuPastas) MenuPastas.marcar();
+  if (window.MenuPastas) MenuPastas.marcar(rotas[nome] ? nome : 'home');
   // caixa de busca do menu: acompanha a busca aberta e limpa ao sair dela
   const cx = document.getElementById('buscaGlobal');
   if (cx && document.activeElement !== cx) cx.value = (nome === 'busca') ? param : '';
 }
-// ---- Menu em pastas: lembra quais estão abertas e abre a da página atual ----
+// ---- Menu: barra de ícones + pasta que abre ao lado ----
 const MenuPastas = window.MenuPastas = {
-  chave: 'menu-pastas',
-  lidas() { try { return JSON.parse(localStorage.getItem(this.chave)) || { paineis: true }; } catch (e) { return { paineis: true }; } },
-  iniciar() {
-    const salvo = this.lidas();
-    document.querySelectorAll('#menu .menu-grupo').forEach(g => {
-      g.open = !!salvo[g.dataset.grupo];
-      g.addEventListener('toggle', () => {
-        const atual = this.lidas(); atual[g.dataset.grupo] = g.open;
-        try { localStorage.setItem(this.chave, JSON.stringify(atual)); } catch (e) {}
-      });
-    });
+  pasta: null,
+  el: () => document.getElementById('menuPasta'),
+  abrir(nome) {
+    const p = this.el(); if (!p) return;
+    this.pasta = nome;
+    p.hidden = !nome;
+    p.querySelectorAll('.menu-grupo').forEach(g => g.classList.toggle('aberto', g.dataset.grupo === nome));
+    document.querySelectorAll('#menu .rail-item[data-rail]').forEach(b => { if (b.tagName === 'BUTTON') b.setAttribute('aria-expanded', String(b.dataset.rail === nome)); });
+    if (nome) { const l = p.querySelector('.menu-grupo.aberto a'); if (l && document.activeElement && document.activeElement.closest('#menu')) l.focus(); }
   },
-  marcar() {
-    document.querySelectorAll('#menu .menu-grupo').forEach(g => {
-      const tem = !!g.querySelector('a.active');
-      g.classList.toggle('tem-ativo', tem);
-      if (tem && !this.aberta) g.open = true; // ao entrar numa página, a pasta dela abre
+  fechar() { if (this.pasta) this.abrir(null); },
+  iniciar() {
+    document.querySelectorAll('#menu button.rail-item').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation();
+      this.abrir(this.pasta === b.dataset.rail ? null : b.dataset.rail);
+    }));
+    document.querySelectorAll('#menuPasta a').forEach(a => a.addEventListener('click', () => this.fechar()));
+    document.addEventListener('click', e => { if (this.pasta && !e.target.closest('#menuPasta')) this.fechar(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.pasta) { const b = document.querySelector('#menu button[data-rail="' + this.pasta + '"]'); this.fechar(); if (b) b.focus(); } });
+  },
+  // Marca a página atual: o link dentro da pasta e o ícone da pasta na barra
+  marcar(nome) {
+    let grupo = nome === 'home' ? 'home' : null, titulo = '';
+    document.querySelectorAll('#menuPasta a').forEach(a => {
+      const on = a.getAttribute('href') === '#/' + nome;
+      a.classList.toggle('active', on);
+      if (on) { grupo = a.closest('.menu-grupo').dataset.grupo; titulo = a.firstChild.textContent.trim(); }
     });
-    this.aberta = true;
+    document.querySelectorAll('#menu .rail-item').forEach(b => b.classList.toggle('ativo', b.dataset.rail === grupo));
+    const c = document.getElementById('topoCaminho');
+    if (c) {
+      const nomes = { paineis: 'Painéis', ferramentas: 'Ferramentas', guias: 'Guias' };
+      c.textContent = '';
+      if (nome === 'busca') { c.innerHTML = '<strong>Busca</strong>'; }
+      else if (grupo === 'home' || !grupo) { c.innerHTML = '<strong>Onelaudos</strong> Tools'; }
+      else { c.append(nomes[grupo] + ' › '); const s = document.createElement('strong'); s.textContent = titulo; c.append(s); }
+    }
   }
 };
 MenuPastas.iniciar();
-window.addEventListener('hashchange', () => { MenuPastas.aberta = false; });
+window.addEventListener('hashchange', () => MenuPastas.fechar());
+
+// ---- Tema claro / escuro (lembra a escolha de cada pessoa neste navegador) ----
+const Tema = window.Tema = {
+  atual: () => document.documentElement.dataset.tema || 'escuro',
+  definir(t) {
+    document.documentElement.dataset.tema = t;
+    try { localStorage.setItem('tema', t); } catch (e) {}
+    this.marcar();
+  },
+  marcar() { document.querySelectorAll('.tema-alterna button').forEach(b => { const on = b.dataset.tema === this.atual(); b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', String(on)); }); },
+  iniciar() {
+    document.querySelectorAll('.tema-alterna button').forEach(b => b.addEventListener('click', () => this.definir(b.dataset.tema)));
+    this.marcar();
+  }
+};
+Tema.iniciar();
+
+// ---- Bolinha com as iniciais de quem está logado (topo) ----
+const TopoUsuario = window.TopoUsuario = {
+  async atualizar() {
+    const el = document.getElementById('topoUsuario'); if (!el) return;
+    let p = null;
+    try { if (typeof Auth !== 'undefined' && Auth.configurado() && (await Auth.estado()) === 'ok') p = Auth.perfil(); } catch (e) {}
+    if (!p) { el.hidden = true; return; }
+    const ini = String(p.nome || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+    el.textContent = ini; el.title = p.nome + (p.email ? ' · ' + p.email : ''); el.hidden = false;
+  }
+};
+if (typeof Auth !== 'undefined') { Auth.aoMudar(() => TopoUsuario.atualizar()); setTimeout(() => TopoUsuario.atualizar(), 0); }
 window.addEventListener('hashchange', navegar);
 window.addEventListener('hashchange', function () { if (window.ImplantacaoAviso) ImplantacaoAviso.iniciar(); });
 
-// ---- Caixa de busca global (menu lateral) ----
+// ---- Caixa de busca global (topo) ----
 (function(){
   const cx = document.getElementById('buscaGlobal');
   if (!cx) return;
