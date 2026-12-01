@@ -454,7 +454,12 @@ const Atendimento = {
         var TODOS = ['impl', 'med'];
         this.ehAdmin = !p || p.papel === 'admin';   // demonstração se comporta como admin
         this.setores = this.ehAdmin ? TODOS : (p.setores || []).filter(function (x) { return TODOS.indexOf(x) >= 0; });
-        if (!this.setores.length) { el.innerHTML = '<p class="vazio">Seu cadastro não tem setor definido. Fale com o administrador.</p>'; return; }
+        if (!this.setores.length) {
+            el.innerHTML = p && (p.papel === 'comercial' || p.papel === 'financeiro')
+                ? '<p class="vazio">Seu acesso é ao painel de <a href="#/contratos">Contratos</a>. O Atendimento é da equipe de Implantação e Suporte Médico.</p>'
+                : '<p class="vazio">Seu cadastro não tem setor definido. Fale com o administrador.</p>';
+            return;
+        }
         if (this.setores.indexOf(this.setor) < 0) this.setor = this.setores[0];
         // Com login, tenta os chamados reais (precisa do 06_chamados.sql); senão, segue com os exemplos
         if (!demo && p && typeof AtendimentoReal !== 'undefined' && !this.realTentado) {
@@ -483,6 +488,7 @@ const Atendimento = {
         try { var volta = Number(sessionStorage.getItem('at-abrir')); sessionStorage.removeItem('at-abrir'); if (volta) this.sel = volta; } catch (e) {}
         this.desenhar();
         if (!demo && p) this.ligarTempoReal(p);   // depois de montar: precisa do selo e do contador na tela
+        if (!demo && typeof ImplantacaoAviso !== 'undefined') ImplantacaoAviso.iniciar();   // número de implantações novas no menu
         if (!demo && CadastrosDB.faltando) this.aviso('⚠️ Falta o arquivo js/atendimento-db.js: cadastros e equipe online desligados.');
     },
 
@@ -492,7 +498,7 @@ const Atendimento = {
         document.body.classList.remove('menu-recolhido');
         el.innerHTML =
             '<div class="at-login"><form class="at-login-card" id="atLogin" novalidate>' +
-              '<div class="brand">Onelaudos <span>Atendimento</span></div>' +
+              '<div class="brand">Onelaudos <span>' + Docs.esc(this.marca || 'Atendimento') + '</span></div>' +
               '<p class="tag">Entre com seu e-mail @' + dom + '.</p>' +
               '<label for="atEmail">E-mail</label>' +
               '<input type="email" id="atEmail" autocomplete="username" placeholder="nome@' + dom + '" required>' +
@@ -534,7 +540,7 @@ const Atendimento = {
             : 'Olá' + (p ? ', ' + Docs.esc(p.nome) : '') + '! Por segurança, troque a senha provisória antes de continuar.';
         el.innerHTML =
             '<div class="at-login"><form class="at-login-card" id="atSenhaForm" novalidate>' +
-              '<div class="brand">Onelaudos <span>Atendimento</span></div>' +
+              '<div class="brand">Onelaudos <span>' + Docs.esc(this.marca || 'Atendimento') + '</span></div>' +
               '<h2>' + titulo + '</h2><p class="tag">' + texto + '</p>' +
               '<label for="atNova">Nova senha</label>' +
               '<input type="password" id="atNova" autocomplete="new-password" required>' +
@@ -577,7 +583,6 @@ const Atendimento = {
                 (this.demo ? '' : '<button type="button" class="sec at-menu-btn" id="atCadastros" title="Cadastros recebidos">📋 <span class="at-badge hidden" id="atCadBadge">0</span></button>') +
                 '<button type="button" class="sec at-menu-btn" id="atAvaliacoes" title="Avaliações">⭐</button>' +
                 '<button type="button" class="sec at-menu-btn" id="atSom"></button>' +
-                (this.chamadosReais && typeof Implantacoes !== 'undefined' ? '<button type="button" class="sec at-menu-btn" id="atVista">🏗 Implantações</button>' : '') +
                 (this.chamadosReais ? '<button type="button" id="atNovoChamado" title="Registrar um atendimento que chegou pelo WhatsApp normal, telefone, e-mail...">+ Novo chamado</button>' : '') +
                 '<button type="button" class="sec" id="atSimular" title="Cria um chamado de teste na fila, como se um cliente tivesse chamado">🧪 Simular</button>' +
                 '<span class="at-eu" title="' + nome + '"><span class="at-avatar">' + iniciais + '</span>' +
@@ -684,7 +689,12 @@ const Atendimento = {
 
         // Alterna entre Chamados e Implantações
         var btnVista = el.querySelector('#atVista');
-        if (btnVista) btnVista.addEventListener('click', function () { self.mostrarVista(self.vista === 'impl' ? 'chamados' : 'impl'); });
+        if (btnVista) btnVista.addEventListener('click', function () {
+            // Em vez de esconder o botão, explica o que falta
+            if (typeof Implantacoes === 'undefined') return self.aviso('⚠️ Falta o arquivo js/implantacoes.js no site (e a linha <script src="js/implantacoes.js"> no index.html). Depois, Ctrl+Shift+R.');
+            if (!self.chamadosReais) return self.aviso('⚠️ As implantações precisam dos chamados reais: ' + (self.motivoExemplo || 'rode o 06_chamados.sql.'));
+            self.mostrarVista(self.vista === 'impl' ? 'chamados' : 'impl');
+        });
         if (this.vista === 'impl') this.mostrarVista('impl');
 
         el.querySelector('#atSimular').addEventListener('click', function () {

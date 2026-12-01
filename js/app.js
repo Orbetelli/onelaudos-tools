@@ -28,6 +28,8 @@ const rotas = {
   glossario: p => Glossario.render(app, p),
   busca: p => Busca.render(app, p),
   atendimento: () => Atendimento.render(app),
+  contratos: () => Contratos.render(app),
+  implantacao: () => ImplantacaoPagina.render(app),
   downloads
 };
 
@@ -51,11 +53,38 @@ function navegar(){
   try { Promise.resolve((rotas[nome] || rotas.home)(param)).catch(mostrarErro); }
   catch (e) { mostrarErro(e); }
   document.querySelectorAll('#menu a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + nome));
+  if (window.MenuPastas) MenuPastas.marcar();
   // caixa de busca do menu: acompanha a busca aberta e limpa ao sair dela
   const cx = document.getElementById('buscaGlobal');
   if (cx && document.activeElement !== cx) cx.value = (nome === 'busca') ? param : '';
 }
+// ---- Menu em pastas: lembra quais estão abertas e abre a da página atual ----
+const MenuPastas = window.MenuPastas = {
+  chave: 'menu-pastas',
+  lidas() { try { return JSON.parse(localStorage.getItem(this.chave)) || { paineis: true }; } catch (e) { return { paineis: true }; } },
+  iniciar() {
+    const salvo = this.lidas();
+    document.querySelectorAll('#menu .menu-grupo').forEach(g => {
+      g.open = !!salvo[g.dataset.grupo];
+      g.addEventListener('toggle', () => {
+        const atual = this.lidas(); atual[g.dataset.grupo] = g.open;
+        try { localStorage.setItem(this.chave, JSON.stringify(atual)); } catch (e) {}
+      });
+    });
+  },
+  marcar() {
+    document.querySelectorAll('#menu .menu-grupo').forEach(g => {
+      const tem = !!g.querySelector('a.active');
+      g.classList.toggle('tem-ativo', tem);
+      if (tem && !this.aberta) g.open = true; // ao entrar numa página, a pasta dela abre
+    });
+    this.aberta = true;
+  }
+};
+MenuPastas.iniciar();
+window.addEventListener('hashchange', () => { MenuPastas.aberta = false; });
 window.addEventListener('hashchange', navegar);
+window.addEventListener('hashchange', function () { if (window.ImplantacaoAviso) ImplantacaoAviso.iniciar(); });
 
 // ---- Caixa de busca global (menu lateral) ----
 (function(){
