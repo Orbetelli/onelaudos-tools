@@ -89,6 +89,7 @@ var CtUtil = (function () {
 // ============================================================
 var ContratosDemo = (function () {
     var U = CtUtil, seq = 100, eu = { id: 'demo', nome: 'Demonstração' };
+    var storages = [];
     var clientes = [], unidades = [], contratos = [], precos = [], cu = [], historico = [], anexos = {}, implantacoes = {};
     var comentarios = {};   // contrato_id → [{autor, area, tipo, texto, quando}] (acompanhamento da implantação)
 
@@ -202,6 +203,7 @@ var ContratosDemo = (function () {
                 minimo_mensal: U.valor(d.minimo_mensal), dia_vencimento: d.dia_vencimento ? Number(d.dia_vencimento) : null,
                 reajuste: d.reajuste || null, forma_pagamento: d.forma_pagamento || null, obs: d.obs || null, status: status, atualizado_em: new Date().toISOString() });
             if (d.produtos) { k.produtos = d.produtos.slice(); k.integracao_sistema = d.produtos.indexOf('integracao') >= 0 ? (d.integracao_sistema || null) : null; }
+            if ('armazenamento' in d) { k.armazenamento = d.armazenamento || null; k.armazenamento_capacidade = d.armazenamento_capacidade || null; k.armazenamento_guarda = d.armazenamento_guarda || null; k.armazenamento_obs = d.armazenamento_obs || null; }
             if (status === 'ativo' && !k.aprovado_por_nome) k.aprovado_por_nome = eu.nome;
             precos = precos.filter(function (x) { return x.contrato_id !== k.id; });
             (d.precos || []).forEach(function (p) { if (p.modalidade && U.valor(p.valor) !== null) precos.push({ id: novoId(), contrato_id: k.id, modalidade: p.modalidade, descricao: p.descricao || null, valor: U.valor(p.valor), valor_urgencia: U.valor(p.valor_urgencia) }); });
@@ -266,6 +268,33 @@ var ContratosDemo = (function () {
             var c = cli(id); if (!c) return erro('Cliente não encontrado.');
             return Promise.resolve({ cliente: c, unidades: unidades.filter(function (u) { return u.cliente_id === id; }).sort(function (a, b) { return a.nome.localeCompare(b.nome); }),
                                      contratos: contratos.filter(function (k) { return k.cliente_id === id; }).map(lista) });
+        },
+        storagesDoCliente: function (cliId, ctId) {
+            var unis = unidades.filter(function (u) { return u.cliente_id === cliId && u.ativo !== false && (!ctId || cu.some(function (x) { return x.contrato_id === ctId && x.unidade_id === u.id; })); });
+            return Promise.resolve({
+                storages: storages.filter(function (s) { return s.cliente_id === cliId; }).map(function (s) {
+                    return { id: s.id, nome: s.nome, url: s.url, unidades: unidades.filter(function (u) { return u.pacs_storage_id === s.id; }).map(function (u) { return u.id; }) };
+                }),
+                unidades: unis.map(function (u) { return { id: u.id, nome: u.nome, storage_id: u.pacs_storage_id || null }; })
+            });
+        },
+        salvarStorages: function (cliId, p) {
+            storages = storages.filter(function (s) { return !(s.cliente_id === cliId && (p.apagar || []).indexOf(s.id) >= 0); });
+            unidades.forEach(function (u) { if (u.cliente_id === cliId && (p.escopo || []).indexOf(u.id) >= 0) u.pacs_storage_id = null; });
+            (p.storages || []).forEach(function (x, n) {
+                var url = String(x.url || '').trim(); if (!url && !String(x.nome || '').trim()) return;
+                if (!url) throw new Error('Informe a URL do storage "' + x.nome + '".');
+                if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+                var s = x.id ? storages.find(function (o) { return o.id === x.id; }) : null;
+                if (!s) { s = { id: novoId(), cliente_id: cliId }; storages.push(s); }
+                s.nome = String(x.nome || '').trim() || 'Storage ' + (n + 1); s.url = url;
+                (x.unidades || []).forEach(function (id) { var u = unidades.find(function (o) { return o.id === id && o.cliente_id === cliId; }); if (u) u.pacs_storage_id = s.id; });
+            });
+            return this.storagesDoCliente(cliId);
+        },
+        unidadePorCnpj: function (cnpj) {
+            var d = U.soDigitos(cnpj), u = unidades.find(function (x) { return x.cnpj === d; });
+            return Promise.resolve(u ? Object.assign({}, u, { cliente: cli(u.cliente_id) }) : null);
         },
         unidadesDoCliente: function (id) { return Promise.resolve(unidades.filter(function (u) { return u.cliente_id === id && u.ativo; }).sort(function (a, b) { return a.nome.localeCompare(b.nome); })); },
         salvarCliente: function (d) {
@@ -446,6 +475,23 @@ var ContratosReal = (function () {
             rs.forEach(function (r) { if (r.error) throw falha(r); });
             if (!rs[0].data) throw new Error('Cliente não encontrado.');
             return { cliente: rs[0].data, unidades: rs[1].data || [], contratos: rs[2].data || [] };
+        },
+        storagesDoCliente: async function (cliId, ctId) {
+            var r = await cli().rpc('storages_do_cliente', { p_cliente: cliId, p_contrato: ctId || null });
+            if (r.error) throw /storages_do_cliente|schema cache/i.test(r.error.message) ? new Error('Falta rodar o supabase/23_storages_pacs.sql.') : falha(r);
+            return r.data || { storages: [], unidades: [] };
+        },
+        salvarStorages: async function (cliId, p) {
+            var r = await cli().rpc('salvar_storages', { p_cliente: cliId, p: p });
+            if (r.error) throw /salvar_storages|schema cache/i.test(r.error.message) ? new Error('Falta rodar o supabase/23_storages_pacs.sql.') : falha(r);
+            return r.data;
+        },
+        unidadePorCnpj: async function (cnpj) {
+            var d = U.soDigitos(cnpj); if (d.length !== 14) return null;
+            var r = await cli().from('unidades').select('id, nome, cnpj, cliente_id, ativo, clientes(id, nome, cnpj)').eq('cnpj', d).order('ativo', { ascending: false }).limit(1);
+            if (r.error) throw falha(r);
+            var u = (r.data || [])[0]; if (!u) return null;
+            u.cliente = u.clientes; delete u.clientes; return u;
         },
         unidadesDoCliente: async function (id) {
             var r = await cli().from('unidades').select('*').eq('cliente_id', id).eq('ativo', true).order('nome').limit(5000);

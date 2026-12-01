@@ -1065,3 +1065,20 @@ table{border-radius:12px}
 .qr-previa{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
 .qr-previa h4{margin:14px 0 6px;font-size:13.5px}
 .qr-lista{margin:0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:3px}
+/* Storages do PACS (URL) */
+.st-item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
+.st-campos{display:grid;grid-template-columns:minmax(140px,1fr) minmax(220px,2fr) auto;gap:10px;align-items:end}
+.st-campos label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mut);margin:0}
+.st-tirar{align-self:center;padding:6px 8px}
+.st-unidades{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:10px}
+.st-unidades .tag{width:100%}
+.st-add{margin-top:2px}
+.st-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.st-lista a{color:var(--acc);word-break:break-all}
+.im-storages{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.im-storages-topo{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+@media(max-width:700px){.st-campos{grid-template-columns:1fr}}
+.ct-sub{margin:16px 0 4px;font-size:13.5px}
+.ct-arm{margin:0;font-size:14px}
+.im-storages-topo strong{font-size:13.5px}
+.ct-aviso-falta{color:var(--k-ffc77a);background:var(--k-3a2a12);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:6px 0}

@@ -194,7 +194,13 @@ const Implantacoes = (function () {
               '<div><span class="tag">Unidades no contrato</span><b>' + esc((c.unidades || []).map(function (u) { return u.nome + (u.cidade ? ' (' + u.cidade + (u.uf ? '/' + u.uf : '') + ')' : ''); }).join(', ') || '—') + '</b></div>' +
               (c.contato ? '<div><span class="tag">Contato do cliente</span><b>' + esc(c.contato) + '</b></div>' : '') +
               '<div><span class="tag">Produtos contratados</span><b>' + esc(produtosTxt(c) || 'não informados') + '</b></div>' +
-            '</div>' + precosHtml(c.precos) + (c.obs ? '<p class="im-contrato-obs">📝 ' + esc(c.obs) + '</p>' : '') + '</div>';
+            '</div>' + precosHtml(c.precos) +
+            (typeof StoragesPacs !== 'undefined' && c.cliente_id ? '<div class="im-storages"><div class="im-storages-topo"><strong>Armazenamento</strong>' +
+                (c.armazenamento || c.armazenamento_capacidade || c.armazenamento_guarda ? '<span>' + esc([{ padrao: 'Padrão', acordado: 'Acordado' }[c.armazenamento] || '', c.armazenamento_capacidade, c.armazenamento_guarda ? 'guarda de ' + c.armazenamento_guarda : '', c.armazenamento_obs].filter(Boolean).join(' · ')) + '</span>' : '<span class="tag">não informado</span>') + '</div>' +
+                '<div class="im-storages-topo"><span class="tag">Storages (URL do PACS)</span>' +
+                '<button type="button" class="at-link" data-im="storages" data-id="' + i.id + '">editar</button></div>' +
+                StoragesPacs.listaHtml(c.storages, 'Nenhum storage informado ainda.') + '</div>' : '') +
+            (c.obs ? '<p class="im-contrato-obs">📝 ' + esc(c.obs) + '</p>' : '') + '</div>';
     }
 
     // Acompanhamento: comentários do implantador (e do comercial, quando veio de contrato)
@@ -304,6 +310,29 @@ const Implantacoes = (function () {
         '</div>';
     }
 
+    // ---------- Storages do PACS (23_storages_pacs.sql): o time corrige/preenche a URL ----------
+    function editarStorages(id) {
+        var c = contratos[id]; if (!c || !c.cliente_id) return;
+        ctx.modal('<h2>Storages (URL do PACS)</h2><p class="tag">' + esc(c.cliente || '') + ' · unidades que usam o mesmo storage ficam no mesmo item.</p>' +
+                  '<div id="imStBox"><p class="tag">Carregando…</p></div><p class="at-login-msg" id="imStMsg" role="alert"></p>' +
+                  '<div class="ct-acoes-form"><button type="button" id="imStSalvar" disabled>Salvar</button></div>', true);
+        var box = document.getElementById('imStBox'), msg = document.getElementById('imStMsg'), bt = document.getElementById('imStSalvar'), ed = null;
+        rpc('storages_do_cliente', { p_cliente: c.cliente_id, p_contrato: c.id }).then(function (r) {
+            ed = StoragesPacs.editor(box, (r.unidades || []).map(function (u) { return { id: u.id, nome: u.nome }; }), r.storages || []);
+            bt.disabled = false;
+        }).catch(function (e) { box.innerHTML = '<p class="tag">' + esc(/storages_do_cliente|schema cache/i.test(e.message) ? 'Falta rodar o supabase/23_storages_pacs.sql.' : e.message) + '</p>'; });
+        bt.onclick = function () {
+            if (!ed) return; msg.textContent = '';
+            if (ed.erro()) { msg.textContent = ed.erro(); return; }
+            bt.disabled = true;
+            rpc('salvar_storages', { p_cliente: c.cliente_id, p: ed.dados() }).then(function () {
+                var x = bt.closest('.at-modal') && bt.closest('.at-modal').querySelector('.at-modal-x'); if (x) x.click(); else { var f = bt.closest('.at-modal-fundo'); if (f) f.remove(); }
+                ctx.aviso('Storages salvos.');
+                delete contratos[id]; desenhar();
+            }).catch(function (e) { bt.disabled = false; msg.textContent = e.message; });
+        };
+    }
+
     // ---------- Ações ----------
     function falhou(e) { alert(e.message); }
     function aposAcao() { return carregar().then(desenhar); }
@@ -324,6 +353,7 @@ const Implantacoes = (function () {
             if (acao === 'pegar') rpc('assumir_implantacao', { p_id: id }).then(function () { ctx.aviso('🙋 Implantação é sua agora.'); return aposAcao(); })
                 .catch(function (e2) { falhou(/assumir_implantacao|schema cache/i.test(e2.message) ? new Error('Falta rodar o supabase/16_acesso_implantacao.sql.') : e2); });
             if (acao === 'mover-int') moverInt(id, b.dataset.para);
+            if (acao === 'storages') editarStorages(id);
             if (acao === 'atalho') {
                 var f = b.closest('form'), a = ATALHOS[Number(b.dataset.k)];
                 f.querySelector('textarea').value = a[2]; f.querySelector('.im-eh-pend').checked = a[0] === 'pendencia'; f.querySelector('textarea').focus();

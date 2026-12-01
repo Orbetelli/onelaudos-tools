@@ -1,3 +1,114 @@
+// Storages do PACS: vem embutido aqui também, para não depender do js/storages.js
+// ============================================================
+// Storages do PACS (URL) — usado no contrato (comercial) e na implantação
+// Um cliente pode ter vários storages; cada unidade usa um; várias unidades
+// podem usar o mesmo. Banco: supabase/23_storages_pacs.sql
+// ============================================================
+var StoragesPacs = window.StoragesPacs || (function () {
+    'use strict';
+    var esc = function (s) { return Docs.esc(s == null ? '' : String(s)); };
+    var linkSeguro = function (u) { u = String(u || '').trim(); if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; };
+
+    // Lista só de leitura: [{ nome, url, unidades: ['Matriz', ...] }]
+    function listaHtml(lista, vazio) {
+        if (!lista || !lista.length) return '<p class="tag">' + (vazio || 'Nenhum storage informado.') + '</p>';
+        return '<ul class="st-lista">' + lista.map(function (s) {
+            var href = linkSeguro(s.url);
+            return '<li><b>' + esc(s.nome) + '</b> ' +
+                (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(s.url) + '</a>' : '<span>' + esc(s.url) + '</span>') +
+                (s.unidades && s.unidades.length ? '<span class="tag"> · ' + esc(s.unidades.join(', ')) + '</span>' : '<span class="tag"> · sem unidade ligada</span>') + '</li>';
+        }).join('') + '</ul>';
+    }
+
+    // Editor: box recebe a tela; devolve { dados(), definirUnidades(lista) }
+    // unidades: [{ id, nome }] (as que aparecem para marcar); storages: [{ id, nome, url, unidades: [ids] }]
+    function editor(box, unidades, storages) {
+        var lista = (storages || []).map(function (s) { return { id: s.id, nome: s.nome, url: s.url, unidades: (s.unidades || []).slice() }; });
+        var apagar = [];
+        // Um storage só: as unidades marcadas no contrato vão para ele sem precisar marcar
+        function autoLigar(ids) {
+            if (lista.length !== 1) return;
+            ids.forEach(function (id) { if (!lista.some(function (o) { return o.unidades.indexOf(id) >= 0; })) lista[0].unidades.push(id); });
+        }
+        if (!lista.length) lista.push({ nome: 'Storage 1', url: '', unidades: [] });
+        autoLigar(unidades.map(function (u) { return u.id; }));
+        function desenhar() {
+            box.innerHTML = (lista.length ? lista.map(function (s, i) {
+                return '<div class="st-item" data-i="' + i + '">' +
+                    '<div class="st-campos"><label>Nome<input type="text" data-c="nome" value="' + esc(s.nome || '') + '" placeholder="Ex.: Storage Matriz"></label>' +
+                    '<label class="st-url">URL do PACS<input type="text" data-c="url" value="' + esc(s.url || '') + '" placeholder="https://pacs.cliente.com.br" inputmode="url"></label>' +
+                    '<button type="button" class="at-link st-tirar" data-tirar="' + i + '" title="Remover storage" aria-label="Remover storage">✕</button></div>' +
+                    (unidades.length ? '<div class="st-unidades"><span class="tag">Unidades que usam este storage:</span>' + unidades.map(function (u) {
+                        return '<label class="pw-check"><input type="checkbox" data-un="' + u.id + '"' + (s.unidades.indexOf(u.id) >= 0 ? ' checked' : '') + '> ' + esc(u.nome) + '</label>';
+                    }).join('') + '</div>' : '<p class="tag">Marque as unidades do contrato para ligar cada uma a um storage.</p>') +
+                '</div>';
+            }).join('') : '<p class="tag">Nenhum storage. Use "+ Storage" para informar a URL do PACS.</p>') +
+            '<button type="button" class="sec st-add">+ Storage</button>';
+            box.querySelectorAll('.st-item').forEach(function (it) {
+                var s = lista[Number(it.dataset.i)];
+                it.querySelectorAll('input[data-c]').forEach(function (inp) { inp.oninput = function () { s[inp.dataset.c] = inp.value; }; });
+                it.querySelectorAll('input[data-un]').forEach(function (cb) {
+                    cb.onchange = function () {
+                        var id = Number(cb.dataset.un);
+                        // cada unidade usa um storage só: tira das outras
+                        lista.forEach(function (o) { o.unidades = o.unidades.filter(function (x) { return x !== id; }); });
+                        if (cb.checked) s.unidades.push(id);
+                        desenhar();
+                    };
+                });
+            });
+            box.querySelectorAll('[data-tirar]').forEach(function (b) {
+                b.onclick = function () { var s = lista.splice(Number(b.dataset.tirar), 1)[0]; if (s && s.id) apagar.push(s.id); desenhar(); };
+            });
+            box.querySelector('.st-add').onclick = function () {
+                lista.push({ nome: 'Storage ' + (lista.length + 1), url: '', unidades: lista.length ? [] : unidades.map(function (u) { return u.id; }) });
+                desenhar();
+                var ins = box.querySelectorAll('input[data-c=url]'); if (ins.length) ins[ins.length - 1].focus();
+            };
+        }
+        desenhar();
+        return {
+            definirUnidades: function (l) {
+                var antes = unidades.map(function (u) { return u.id; });
+                unidades = l || [];
+                var ids = unidades.map(function (u) { return u.id; });
+                lista.forEach(function (s) { s.unidades = s.unidades.filter(function (x) { return ids.indexOf(x) >= 0; }); });
+                autoLigar(ids.filter(function (x) { return antes.indexOf(x) < 0; }));
+                desenhar();
+            },
+            // Storages já cadastrados do cliente: completa o que estiver vazio e mantém o que foi digitado
+            carregar: function (doCliente) {
+                var digitados = lista.filter(function (s) { return !s.id && String(s.url || '').trim(); });
+                var urls = (doCliente || []).map(function (s) { return linkSeguro(s.url); });
+                lista = (doCliente || []).map(function (s) { return { id: s.id, nome: s.nome, url: s.url, unidades: (s.unidades || []).slice() }; })
+                    .concat(digitados.filter(function (s) { return urls.indexOf(linkSeguro(s.url)) < 0; }));
+                if (!lista.length) lista.push({ nome: 'Storage 1', url: '', unidades: [] });
+                autoLigar(unidades.map(function (u) { return u.id; }));
+                desenhar();
+                return (doCliente || []).length;
+            },
+            mudou: function () { return apagar.length > 0 || lista.some(function (s) { return String(s.url || '').trim(); }); },
+            erro: function () {
+                for (var i = 0; i < lista.length; i++) {
+                    var s = lista[i];
+                    if (!String(s.url || '').trim()) continue;        // sem URL = não informado
+                    if (!linkSeguro(s.url)) return 'URL do PACS inválida: ' + s.url;
+                }
+                return '';
+            },
+            dados: function () {
+                return { storages: lista.filter(function (s) { return String(s.url || '').trim(); })
+                                        .map(function (s) { return { id: s.id || null, nome: s.nome, url: s.url, unidades: s.unidades }; }),
+                         apagar: apagar.concat(lista.filter(function (s) { return s.id && !String(s.url || '').trim(); }).map(function (s) { return s.id; })),
+                         escopo: unidades.map(function (u) { return u.id; }) };
+            }
+        };
+    }
+
+    return { listaHtml: listaHtml, editor: editor, linkSeguro: linkSeguro };
+})();
+window.StoragesPacs = StoragesPacs;
+
 // ============================================================
 // CONTRATOS — painel do comercial / financeiro  (rota #/contratos)
 // Login: o mesmo do Atendimento. Acesso: papel comercial, financeiro ou admin.
@@ -302,6 +413,9 @@ var Contratos = {
                     (d.unidades.length ? '<ul class="ct-unidades">' + d.unidades.map(function (u) {
                         return '<li><b>' + esc(u.nome) + '</b>' + ([u.cidade, u.uf].filter(Boolean).length ? ' <span class="tag">' + esc([u.cidade, u.uf].filter(Boolean).join('/')) + '</span>' : '') + '</li>';
                     }).join('') + '</ul>' : '<p class="tag">Nenhuma unidade ligada.</p>') + '</section>' +
+                  '<section class="ct-card"><h3>Armazenamento</h3>' +
+                    '<p class="ct-arm">' + (self.armazenamentoTxt(k) ? esc(self.armazenamentoTxt(k)) : '<span class="tag">Armazenamento não informado.</span>') + '</p>' +
+                    '<h4 class="ct-sub">Storages (URL do PACS)</h4><div id="ctStorages"><p class="tag">Carregando…</p></div></section>' +
                   '<section class="ct-card"><h3>Anexos</h3><div id="ctAnexos"><p class="tag">Carregando...</p></div>' +
                     '<label class="btn sec ct-anexar">📎 Anexar PDF do contrato<input type="file" id="ctArquivo" accept=".pdf,.png,.jpg,.jpeg" hidden></label></section>' +
                 '</div>' +
@@ -322,6 +436,7 @@ var Contratos = {
                 e.target.value = '';
             };
             self.carregarAnexos(k.id);
+            self.carregarStorages(k);
         }).catch(function (e) { corpo.innerHTML = '<p class="vazio">' + esc(e.message) + '</p>'; });
     },
     // Linha do tempo do fluxo comercial → implantação
@@ -334,6 +449,11 @@ var Contratos = {
         return '<ol class="ct-etapas">' + etapas.map(function (e, i) {
             return '<li class="' + (i < atual ? 'feita' : i === atual ? 'atual' : '') + '">' + e + '</li>';
         }).join('') + '</ol>';
+    },
+    armazenamentoTxt: function (k) {
+        var t = { padrao: 'Padrão', acordado: 'Acordado' }[k.armazenamento] || '';
+        var det = [k.armazenamento_capacidade, k.armazenamento_guarda ? 'guarda de ' + k.armazenamento_guarda : ''].filter(Boolean).join(' · ');
+        return [t, det, k.armazenamento_obs].filter(Boolean).join(' · ');
     },
     implantacaoHtml: function (st, impl) {
         var IM = { planejada: 'Planejada', andamento: 'Em andamento', pausada: 'Pausada', concluida: 'Concluída' };
@@ -381,6 +501,16 @@ var Contratos = {
         }).catch(function (e) { box.innerHTML = '<p class="tag">' + esc(e.message) + '</p>'; });
     },
 
+    carregarStorages: function (k) {
+        var box = document.getElementById('ctStorages'); if (!box || typeof StoragesPacs === 'undefined') { if (box) box.innerHTML = '<p class="tag">Falta o arquivo js/storages.js.</p>'; return; }
+        ContratosDados.storagesDoCliente(k.cliente_id, k.id).then(function (r) {
+            var nomes = {}; (r.unidades || []).forEach(function (u) { nomes[u.id] = u.nome; });
+            var lista = (r.storages || []).map(function (s) {
+                return { nome: s.nome, url: s.url, unidades: (s.unidades || []).filter(function (id) { return nomes[id]; }).map(function (id) { return nomes[id]; }), total: (s.unidades || []).length };
+            }).filter(function (s) { return s.unidades.length || !s.total; });
+            box.innerHTML = StoragesPacs.listaHtml(lista, 'Nenhum storage informado. Use Editar para colocar a URL do PACS.');
+        }).catch(function (e) { box.innerHTML = '<p class="tag">' + Docs.esc(e.message) + '</p>'; });
+    },
     carregarAnexos: function (id) {
         var self = this, esc = Docs.esc.bind(Docs), box = document.getElementById('ctAnexos'); if (!box) return;
         ContratosDados.listarAnexos(id).then(function (l) {
@@ -403,12 +533,14 @@ var Contratos = {
         if (!lista.length) return '<p class="tag">Sem registros.</p>';
         var ROT = { cliente_id: 'Cliente', numero: 'Número', status: 'Status', inicio: 'Início', fim: 'Fim', minimo_mensal: 'Mínimo mensal',
                     dia_vencimento: 'Dia de vencimento', reajuste: 'Reajuste', forma_pagamento: 'Pagamento', obs: 'Observações',
-                    produtos: 'Produtos', integracao_sistema: 'Sistema integrado' };
+                    produtos: 'Produtos', integracao_sistema: 'Sistema integrado', armazenamento: 'Armazenamento',
+                    armazenamento_capacidade: 'Capacidade do armazenamento', armazenamento_guarda: 'Tempo de guarda', armazenamento_obs: 'Detalhes do armazenamento' };
         var fmt = function (k, v) {
             if (v === null || v === undefined || v === '') return '—';
             if (k === 'minimo_mensal') return CtUtil.dinheiro(v);
             if (k === 'inicio' || k === 'fim') return CtUtil.dataFmt(v);
             if (k === 'status') return self.STATUS[v] || v;
+            if (k === 'armazenamento') return { padrao: 'Padrão', acordado: 'Acordado' }[v] || v;
             if (k === 'produtos') return (v || []).map(function (x) { return { router: 'Router', worklist: 'Worklist', integracao: 'Integração' }[x] || x; }).join(', ') || '—';
             return String(v);
         };
@@ -521,6 +653,13 @@ var Contratos = {
               '<label id="fSistemaBox"' + ((k.produtos || []).indexOf('integracao') >= 0 ? '' : ' hidden') + '>Com qual sistema? *<input type="text" id="fSistema" list="fSistemas" value="' + esc(k.integracao_sistema || '') + '" placeholder="Ex.: Tasy, MV, Pixeon"></label>' +
               '<datalist id="fSistemas">' + this.SISTEMAS.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
             '</div><p class="tag">O checklist da implantação é montado com o que for marcado aqui.</p></fieldset>' +
+            '<fieldset><legend>Armazenamento contratado</legend><div class="ct-campos">' +
+              '<label>Tipo<select id="fArm">' + [['', '—'], ['padrao', 'Padrão'], ['acordado', 'Acordado']].map(function (o) {
+                  return '<option value="' + o[0] + '"' + ((k.armazenamento || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+              '<label>Capacidade<input type="text" id="fArmCap" value="' + esc(k.armazenamento_capacidade || '') + '" placeholder="Ex.: 2 TB"></label>' +
+              '<label>Tempo de guarda<input type="text" id="fArmGuarda" value="' + esc(k.armazenamento_guarda || '') + '" placeholder="Ex.: 5 anos"></label>' +
+            '</div><label class="ct-full">Detalhes do armazenamento<input type="text" id="fArmObs" value="' + esc(k.armazenamento_obs || '') + '" placeholder="Ex.: armazenamento de todas as imagens e laudos"></label>' +
+              '<h4 class="ct-sub">Storages (URL do PACS)</h4><p class="tag">Digite a URL do PACS. Se o cliente já tem storage cadastrado, ela é preenchida sozinha ao escolher o cliente (ou pelo CNPJ do quadro resumo). Unidades que usam o mesmo storage ficam no mesmo item.</p><div id="fStorages"></div></fieldset>' +
             '<fieldset><legend>Preços por exame</legend>' +
               '<table class="ct-mini ct-precos-edit"><thead><tr><th>Modalidade</th><th>Descrição (opcional)</th><th>Valor (R$)</th><th>Urgência (R$)</th><th></th></tr></thead><tbody id="fPrecos"></tbody></table>' +
               '<datalist id="fModalidades">' + this.MODALIDADES.map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist>' +
@@ -575,10 +714,28 @@ var Contratos = {
             self.formCliente(null, function (id, dados) { cliente = { id: id, nome: dados.nome, cnpj: CtUtil.cnpjNormal(dados.cnpj) }; unidadesSel = []; desenharCliente(); });
         };
         // --- unidades ---
+        // --- storages do PACS (23_storages_pacs.sql) ---
+        var unidadesCli = [], edStorages = null, storagesCli = null;
+        var unidadesMarcadas = function () { return unidadesCli.filter(function (u) { return unidadesSel.indexOf(u.id) >= 0; }).map(function (u) { return { id: u.id, nome: u.nome }; }); };
+        var carregarStorages = function () {
+            if (!edStorages) return;
+            if (storagesCli && storagesCli.cliente === cliente.id) { edStorages.definirUnidades(unidadesMarcadas()); return; }
+            var cid = cliente.id;
+            edStorages.definirUnidades(unidadesMarcadas());
+            ContratosDados.storagesDoCliente(cid, null).then(function (r) {
+                if (!cliente || cliente.id !== cid) return;
+                storagesCli = { cliente: cid };
+                var n = edStorages.carregar(r.storages || []);
+                if (n) self.aviso('Este cliente já tem ' + (n === 1 ? 'um storage cadastrado' : n + ' storages cadastrados') + ': a URL do PACS foi preenchida.');
+            }).catch(function (e) { var b = m.querySelector('#fStorages'); if (b) b.insertAdjacentHTML('afterbegin', '<p class="tag">' + esc(e.message) + '</p>'); });
+        };
+        m.querySelector('#fUnidades').addEventListener('change', function () { setTimeout(function () { if (edStorages) edStorages.definirUnidades(unidadesMarcadas()); }, 0); });
+        m.querySelector('#fUnidades').addEventListener('click', function (e) { if (e.target.closest('#fUnTodas, #fUnNenhuma')) setTimeout(function () { if (edStorages) edStorages.definirUnidades(unidadesMarcadas()); }, 0); });
         var carregarUnidades = function () {
             var box = m.querySelector('#fUnidades');
             box.innerHTML = '<p class="tag">Carregando unidades...</p>';
             ContratosDados.unidadesDoCliente(cliente.id).then(function (l) {
+                unidadesCli = l || []; carregarStorages();
                 var html = l.length ? '<div class="ct-un-topo"><button type="button" class="at-link" id="fUnTodas">marcar todas</button> · <button type="button" class="at-link" id="fUnNenhuma">desmarcar</button>' +
                     (l.length > 12 ? ' <input type="search" id="fUnFiltro" placeholder="Filtrar unidades">' : '') + '</div>' +
                     '<div class="ct-un-lista">' + l.map(function (u) {
@@ -621,6 +778,8 @@ var Contratos = {
         };
         m.querySelector('#fAddPreco').onclick = function () { precos.push({ modalidade: '', valor: '' }); desenharPrecos(); tbody.querySelector('tr:last-child input').focus(); };
         desenharPrecos();
+        if (typeof StoragesPacs !== 'undefined') edStorages = StoragesPacs.editor(m.querySelector('#fStorages'), [], []);
+        else m.querySelector('#fStorages').innerHTML = '<p class="ct-aviso-falta">O campo da URL não carregou: falta o arquivo <code>js/storages.js</code> no site ou a linha <code>&lt;script src="js/storages.js"&gt;&lt;/script&gt;</code> no <code>index.html</code>.</p>';
         desenharCliente();
 
         // --- quadro resumo do comercial (Excel) ---
@@ -656,6 +815,10 @@ var Contratos = {
                 if (!q) return;
                 // Início, exames e observações
                 if (q.inicio_iso) m.querySelector('#fInicio').value = q.inicio_iso;
+                if (q.armazenamento_tipo) {
+                    m.querySelector('#fArm').value = q.armazenamento_tipo;
+                    if (q.armazenamento_detalhe && !m.querySelector('#fArmObs').value.trim()) m.querySelector('#fArmObs').value = q.armazenamento_detalhe;
+                }
                 var comValor = q.precos.filter(function (p) { return p.valor; });
                 if (comValor.length) {
                     precos = comValor.map(function (p) { return { modalidade: p.modalidade, descricao: p.descricao, valor: CtUtil.valor(p.valor), valor_urgencia: p.valor_urgencia ? CtUtil.valor(p.valor_urgencia) : '' }; });
@@ -665,17 +828,40 @@ var Contratos = {
                 if (txt) obs.value = obs.value.replace(/(^|\n)Quadro resumo[\s\S]*$/, '').trim() + (obs.value.trim() ? '\n\n' : '') + txt;
                 obs.rows = Math.min(14, Math.max(4, obs.value.split('\n').length));
                 mq.fechar();
-                // Cliente: já cadastrado (pelo CNPJ) ou cadastro novo já preenchido
+                // Cliente e unidade: procura primeiro uma UNIDADE com o mesmo CNPJ, depois o CLIENTE; senão cadastra
                 var cnpj = q.cnpj && CtUtil.cnpjValido(q.cnpj) ? CtUtil.cnpjNormal(q.cnpj) : '';
                 var nome = q.nome_fantasia || q.razao_social || '';
-                ContratosDados.buscarClientes(cnpj || nome).then(function (l) {
-                    var achado = (l || []).find(function (c) { return cnpj ? c.cnpj === cnpj : CtUtil.chave(c.nome) === CtUtil.chave(nome); });
-                    if (achado) { cliente = achado; unidadesSel = []; desenharCliente(); self.aviso('Quadro resumo aplicado. Cliente já cadastrado: ' + achado.nome + '.'); return; }
-                    var op = q.contatos.operacional || {};
-                    self.formCliente({ nome: nome, razao_social: q.razao_social, cnpj: cnpj || CtUtil.soDigitos(q.cnpj || ''), endereco: q.endereco, cidade: q.cidade, uf: q.uf,
-                                       contato_nome: op.nome, contato_fone: op.fone, contato_email: op.email },
-                        function (id, dados) { cliente = { id: id, nome: dados.nome, cnpj: CtUtil.cnpjNormal(dados.cnpj) }; unidadesSel = []; desenharCliente(); });
-                    self.aviso(q.cnpj && !cnpj ? 'Atenção: o CNPJ do quadro (' + q.cnpj + ') não é válido. Confira com o comercial.' : 'Quadro resumo aplicado. Confira e salve o cadastro do cliente novo (falta só o CEP).', q.cnpj && !cnpj ? 'erro' : undefined);
+                var op = q.contatos.operacional || {};
+                var dadosUnidade = function (cliId) {
+                    return { cliente_id: cliId, nome: nome || 'Matriz', cnpj: cnpj, endereco: q.endereco, cidade: q.cidade, uf: q.uf,
+                             contato_nome: op.nome, contato_fone: op.fone, contato_email: op.email };
+                };
+                // Marca a unidade do quadro (a que já existe com esse CNPJ ou uma nova criada agora)
+                var ligarUnidade = function (cliId, unidadeExistente) {
+                    if (unidadeExistente) return Promise.resolve({ id: unidadeExistente.id, nova: false, nome: unidadeExistente.nome });
+                    return ContratosDados.unidadesDoCliente(cliId).then(function (l) {
+                        var mesma = (l || []).find(function (u) { return (cnpj && u.cnpj === cnpj) || CtUtil.chave(u.nome) === CtUtil.chave(nome); });
+                        if (mesma) return { id: mesma.id, nova: false, nome: mesma.nome };
+                        return ContratosDados.salvarUnidade(dadosUnidade(cliId)).then(function (id) { return { id: Number(id), nova: true, nome: nome }; });
+                    });
+                };
+                var aplicar = function (cli, unidadeExistente) {
+                    cliente = { id: cli.id, nome: cli.nome, cnpj: cli.cnpj };
+                    return ligarUnidade(cli.id, unidadeExistente).then(function (u) {
+                        unidadesSel = [u.id]; desenharCliente();
+                        self.aviso('Quadro resumo aplicado. Cliente: ' + cli.nome + ' · unidade ' + (u.nova ? 'cadastrada' : 'já existente') + ': ' + u.nome + '.');
+                    });
+                };
+                (cnpj ? ContratosDados.unidadePorCnpj(cnpj) : Promise.resolve(null)).then(function (un) {
+                    if (un && un.cliente) return aplicar(un.cliente, un);
+                    return ContratosDados.buscarClientes(cnpj || nome).then(function (l) {
+                        var achado = (l || []).find(function (c) { return cnpj ? c.cnpj === cnpj : CtUtil.chave(c.nome) === CtUtil.chave(nome); });
+                        if (achado) return aplicar(achado, null);
+                        self.formCliente({ nome: nome, razao_social: q.razao_social, cnpj: cnpj || CtUtil.soDigitos(q.cnpj || ''), endereco: q.endereco, cidade: q.cidade, uf: q.uf,
+                                           contato_nome: op.nome, contato_fone: op.fone, contato_email: op.email },
+                            function (id, dados) { aplicar({ id: id, nome: dados.nome, cnpj: CtUtil.cnpjNormal(dados.cnpj) }, null).catch(function (e3) { self.erro(e3); }); });
+                        self.aviso(q.cnpj && !cnpj ? 'Atenção: o CNPJ do quadro (' + q.cnpj + ') não é válido. Confira com o comercial.' : 'Quadro resumo aplicado. Confira e salve o cadastro do cliente novo (falta só o CEP); a unidade é criada junto.', q.cnpj && !cnpj ? 'erro' : undefined);
+                    });
                 }).catch(function (e2) { self.erro(e2); });
             };
         };
@@ -709,9 +895,14 @@ var Contratos = {
                 var dados = { id: editando ? k.id : null, cliente_id: cliente.id, numero: v('#fNumero'), inicio: v('#fInicio'), fim: v('#fFim'),
                     minimo_mensal: min, dia_vencimento: v('#fVenc'), reajuste: v('#fReajuste'), forma_pagamento: v('#fPagamento'), obs: v('#fObs'),
                     produtos: produtos, integracao_sistema: wl === 'integracao' ? v('#fSistema') : '',
+                    armazenamento: v('#fArm'), armazenamento_capacidade: v('#fArmCap'), armazenamento_guarda: v('#fArmGuarda'), armazenamento_obs: v('#fArmObs'),
                     precos: lista, unidades: unidadesSel, enviar: b.dataset.salvar === 'enviar', enviar_cliente: b.dataset.salvar === 'enviar_cliente', ativar: b.dataset.salvar === 'ativar' };
+                if (edStorages && edStorages.erro()) { msg.textContent = edStorages.erro(); return; }
                 m.querySelectorAll('[data-salvar]').forEach(function (x) { x.disabled = true; });
                 ContratosDados.salvarContrato(dados).then(function (id) {
+                    if (edStorages && edStorages.mudou()) return ContratosDados.salvarStorages(cliente.id, edStorages.dados()).then(function () { return id; });
+                    return id;
+                }).then(function (id) {
                     m.fechar();
                     self.aviso(dados.ativar ? 'Aprovado! A implantação foi criada para o time de Implantação.' : dados.enviar ? 'Enviado para a gestão comercial aprovar.' : dados.enviar_cliente ? 'Proposta salva e marcada como enviada ao cliente.' : 'Proposta salva.');
                     self.atualizarContaAprov();

@@ -183,6 +183,12 @@ var QuadroResumo = (function () {
         q.inicio_iso = q.inicio && typeof CtUtil !== 'undefined' ? CtUtil.data(q.inicio) : null;
         if (q.inicio_iso === 'erro') q.inicio_iso = null;
         q.links = q.links.filter(function (l) { return l.url || l.nome; });
+        // Armazenamento: "PADRÃO (detalhe)" → tipo + detalhe, para os campos do contrato
+        if (q.armazenamento) {
+            var ka = chave(q.armazenamento);
+            q.armazenamento_tipo = /^padrao/.test(ka) ? 'padrao' : /^acordad/.test(ka) ? 'acordado' : '';
+            var md = q.armazenamento.match(/\((.*)\)\s*$/); q.armazenamento_detalhe = md ? md[1].replace(/\.$/, '').trim() : '';
+        }
         delete q._inicioCol;
         return q;
     }
@@ -193,7 +199,7 @@ var QuadroResumo = (function () {
     function textoObs(q) {
         var l = ['Quadro resumo'];
         if (q.servico.length) l.push('Serviço: ' + q.servico.join(' + '));
-        if (q.armazenamento) l.push('Armazenamento: ' + q.armazenamento);
+        if (q.armazenamento && !q.armazenamento_tipo) l.push('Armazenamento: ' + q.armazenamento);
         if (q.liberacao) l.push('Liberação de laudos: ' + q.liberacao);
         var cts = Object.keys(NOMES_CONTATO).filter(function (k) { var c = q.contatos[k]; return c && (c.nome || c.fone || c.email); });
         if (cts.length) {
