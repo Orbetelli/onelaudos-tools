@@ -1082,3 +1082,16 @@ table{border-radius:12px}
 .ct-arm{margin:0;font-size:14px}
 .im-storages-topo strong{font-size:13.5px}
 .ct-aviso-falta{color:var(--k-ffc77a);background:var(--k-3a2a12);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:6px 0}
+/* Implantação — detalhe numa aba lateral, por cima do Quadro */
+.im-kcard{cursor:pointer}
+.im-kcard.aberto{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.im-painel-fundo{position:fixed;inset:var(--topo-h) 0 0 88px;background:rgba(0,0,0,.18);z-index:34}
+.im-painel{position:fixed;top:var(--topo-h);right:0;bottom:0;width:min(620px,94vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-12px 0 32px var(--sombra);z-index:35;display:flex;flex-direction:column;animation:imPainel .16s ease-out}
+@keyframes imPainel{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+.im-painel-topo{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.im-painel-x{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:15px}
+.im-painel-x:hover{border-color:var(--acc)}
+.im-painel-corpo.im-detalhe{flex:1;overflow:auto;border:0;border-radius:0;padding:18px 20px;max-width:none}
+@media(max-width:720px){.im-painel-fundo{inset:0}.im-painel{top:0;width:100vw}}
+@media(prefers-reduced-motion:reduce){.im-painel{animation:none}}
+.im-painel-tit{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

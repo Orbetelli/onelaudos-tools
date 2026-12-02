@@ -19,6 +19,7 @@ const Implantacoes = (function () {
     ];
     var contratos = {};   // implantação → resumo do contrato que a originou (sem valores)
     var el = null, ctx = null, sel = null, filtro = 'abertas', canal = null, pendente = false, timer = null;
+    var painel = false;   // no Quadro: detalhe aberto numa aba lateral, sem trocar para a Lista
     var esc = function (s) { return Docs.esc(s == null ? '' : s); };
 
     function cli() { return Auth.cliente(); }
@@ -93,7 +94,15 @@ const Implantacoes = (function () {
     function desenhar() {
         if (!el) return;
         pendente = false;
-        if (modo === 'quadro') { el.innerHTML = quadroHtml(); return; }
+        // guarda a rolagem do painel/detalhe para não "pular" a cada item marcado
+        var rol = el.querySelector('.im-painel-corpo, .im-detalhe'), topo = rol ? rol.scrollTop : 0;
+        if (modo === 'quadro') {
+            if (painel && !dados.implantacoes.some(function (i) { return i.id === sel; })) painel = false;
+            el.innerHTML = quadroHtml() + (painel ? painelHtml() : '');
+            var pc = el.querySelector('.im-painel-corpo'); if (pc && topo) pc.scrollTop = topo;
+            el.querySelectorAll('.im-kcard').forEach(function (c) { c.classList.toggle('aberto', painel && Number(c.dataset.id) === sel); });
+            return;
+        }
         var lista = dados.implantacoes.filter(function (i) {
             return filtro === 'todas' || (filtro === 'concluidas' ? i.status === 'concluida' : i.status !== 'concluida');
         });
@@ -117,6 +126,7 @@ const Implantacoes = (function () {
             '</section>' +
             '<section class="im-detalhe" aria-label="Detalhe da implantação">' + detalhe() + '</section>';
         el.querySelector('[data-im=filtro]').value = filtro;
+        var dt = el.querySelector('.im-detalhe'); if (dt && topo) dt.scrollTop = topo;
     }
 
     function detalhe() {
@@ -244,7 +254,7 @@ const Implantacoes = (function () {
               '<span class="im-kmeta">' + n + ' unid. · ' + p.feitos + '/' + p.total + '</span></div>' +
             '<div class="im-kmover">' +
               (k > 0 ? '<button type="button" class="at-link" data-im="mover" data-id="' + i.id + '" data-para="' + COLUNAS[k - 1][0] + '" title="Voltar para ' + COLUNAS[k - 1][1] + '">◀</button>' : '<span></span>') +
-              '<button type="button" class="at-link" data-im="abrir-lista" data-id="' + i.id + '">abrir</button>' +
+              '<button type="button" class="at-link" data-im="painel" data-id="' + i.id + '">abrir</button>' +
               (k < COLUNAS.length - 1 ? '<button type="button" class="at-link" data-im="mover" data-id="' + i.id + '" data-para="' + COLUNAS[k + 1][0] + '" title="Mover para ' + COLUNAS[k + 1][1] + '">▶</button>' : '<span></span>') +
             '</div></div>';
     }
@@ -256,9 +266,19 @@ const Implantacoes = (function () {
             (feito && i.integracao_concluida_em ? '<span class="tag">integrada em ' + quando(i.integracao_concluida_em) + '</span>' : '') +
             '<div class="im-kmover">' +
               (feito ? '<button type="button" class="at-link" data-im="mover-int" data-id="' + i.id + '" data-para="pendente">◀</button>' : '<span></span>') +
-              '<button type="button" class="at-link" data-im="abrir-lista" data-id="' + i.id + '">abrir</button>' +
+              '<button type="button" class="at-link" data-im="painel" data-id="' + i.id + '">abrir</button>' +
               (!feito ? '<button type="button" class="at-link" data-im="mover-int" data-id="' + i.id + '" data-para="concluida">▶</button>' : '<span></span>') +
             '</div></div>';
+    }
+    function painelHtml() {
+        var i = dados.implantacoes.find(function (x) { return x.id === sel; });
+        return '<div class="im-painel-fundo" data-im="fechar-painel"></div>' +
+            '<aside class="im-painel" role="dialog" aria-modal="false" aria-label="Implantação ' + esc(i ? i.cliente : '') + '">' +
+              '<div class="im-painel-topo"><strong class="im-painel-tit">' + esc(i ? i.cliente : 'Implantação') + '</strong><span class="ct-espaco"></span>' +
+                '<button type="button" class="at-link" data-im="abrir-lista" data-id="' + sel + '" title="Abrir na Lista, em tela cheia">tela cheia</button>' +
+                '<button type="button" class="im-painel-x" data-im="fechar-painel" aria-label="Fechar">✕</button></div>' +
+              '<div class="im-painel-corpo im-detalhe">' + detalhe() + '</div>' +
+            '</aside>';
     }
     function quadroHtml() {
         var recente = function (i) { return !i.concluida_em || (Date.now() - new Date(i.concluida_em).getTime()) < 30 * 86400000; };
@@ -334,11 +354,27 @@ const Implantacoes = (function () {
     }
 
     // ---------- Ações ----------
+    function abrirPainel(id) {
+        sel = id; painel = true; desenhar();
+        var x = el.querySelector('.im-painel-x'); if (x) x.focus({ preventScroll: true });
+    }
+    function fecharPainel() {
+        if (!painel) return;
+        var id = sel; painel = false; desenhar();
+        var c = el.querySelector('.im-kcard[data-id="' + id + '"]'); if (c) c.focus({ preventScroll: true });
+    }
     function falhou(e) { alert(e.message); }
     function aposAcao() { return carregar().then(desenhar); }
 
     function ligarEventos() {
         el.addEventListener('click', function (e) {
+            // Quadro: clicar no card abre o detalhe numa aba lateral (sem ir para a Lista)
+            var card = e.target.closest('.im-kcard');
+            if (card && !e.target.closest('[data-im], a, button, input, select, label, textarea')) {
+                var cid = Number(card.dataset.id);
+                if (painel && sel === cid) fecharPainel(); else abrirPainel(cid);
+                return;
+            }
             var b = e.target.closest('[data-im]'); if (!b || b.tagName === 'FORM' || b.tagName === 'SELECT') return;
             var id = Number(b.dataset.id), acao = b.dataset.im;
             if (acao === 'abrir') { sel = id; desenhar(); }
@@ -347,8 +383,10 @@ const Implantacoes = (function () {
             if (acao === 'tirar-item') rpc('remover_item_implantacao', { p_item: id }).then(aposAcao).catch(falhou);
             if (acao === 'link-lote') linkLote(b.dataset.nome);
             if (acao === 'chamar') chamarCliente(id);
-            if (acao === 'modo') { modo = b.dataset.modo; try { localStorage.setItem('im-modo', modo); } catch (e2) {} desenhar(); }
-            if (acao === 'abrir-lista') { sel = id; modo = 'lista'; try { localStorage.setItem('im-modo', modo); } catch (e2) {} desenhar(); }
+            if (acao === 'modo') { painel = false; modo = b.dataset.modo; try { localStorage.setItem('im-modo', modo); } catch (e2) {} desenhar(); }
+            if (acao === 'abrir-lista') { sel = id; painel = false; modo = 'lista'; try { localStorage.setItem('im-modo', modo); } catch (e2) {} desenhar(); }
+            if (acao === 'painel') abrirPainel(id);
+            if (acao === 'fechar-painel') fecharPainel();
             if (acao === 'mover') moverImpl(id, b.dataset.para);
             if (acao === 'pegar') rpc('assumir_implantacao', { p_id: id }).then(function () { ctx.aviso('🙋 Implantação é sua agora.'); return aposAcao(); })
                 .catch(function (e2) { falhou(/assumir_implantacao|schema cache/i.test(e2.message) ? new Error('Falta rodar o supabase/16_acesso_implantacao.sql.') : e2); });
@@ -362,6 +400,14 @@ const Implantacoes = (function () {
                 var txt = prompt('O que resolveu a pendência?', 'Pendência resolvida.');
                 if (txt) rpc('comentar_implantacao', { p_impl: id, p_texto: txt, p_tipo: 'resolvido' }).then(aposAcao).catch(falhou);
             }
+        });
+        el.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && painel && !document.querySelector('.at-modal-fundo')) { e.preventDefault(); fecharPainel(); return; }
+            var card = e.target.classList && e.target.classList.contains('im-kcard') ? e.target : null;
+            if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirPainel(Number(card.dataset.id)); }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && painel && el && document.body.contains(el) && !el.contains(document.activeElement) && !document.querySelector('.at-modal-fundo')) fecharPainel();
         });
         el.addEventListener('dragstart', function (e) {
             var c = e.target.closest && e.target.closest('.im-kcard'); if (!c) return;

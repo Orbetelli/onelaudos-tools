@@ -70,7 +70,9 @@ const Auth = (function () {
     }
     var eventosAtividade = ['click', 'keydown', 'mousemove', 'scroll', 'touchstart'];
     function iniciarInatividade() {
-        if (!(CONFIG.INATIVIDADE_MIN > 0)) return;   // 0 = desligado: a sessão fica aberta enquanto a aba estiver aberta
+        // Desligado de vez (pedido do time): ninguém é desconectado por ficar parado.
+        // A sessão só termina no botão "Sair". O INATIVIDADE_MIN do config.js é ignorado.
+        return;
         eventosAtividade.forEach(function (ev) { document.addEventListener(ev, reiniciarInatividade, { passive: true }); });
         reiniciarInatividade();
     }
