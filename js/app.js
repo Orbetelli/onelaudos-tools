@@ -33,6 +33,8 @@ const rotas = {
   atendimento: () => Atendimento.render(app),
   contratos: () => Contratos.render(app),
   implantacao: () => ImplantacaoPagina.render(app),
+  'gerar-dicom': () => DicomGerador.render(app),
+  'validador-xml': () => XmlValidador.render(app),
   downloads
 };
 

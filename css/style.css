@@ -1095,3 +1095,46 @@ table{border-radius:12px}
 @media(max-width:720px){.im-painel-fundo{inset:0}.im-painel{top:0;width:100vw}}
 @media(prefers-reduced-motion:reduce){.im-painel{animation:none}}
 .im-painel-tit{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* =========================================================
+   Ferramentas técnicas: Gerar DICOM e Validador de XML
+   ========================================================= */
+.fx-grade{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.fx-col{flex:2 1 520px;min-width:0}
+.fx-col.fx-lado{flex:1 1 280px;position:sticky;top:calc(var(--topo-h) + 16px)}
+.fx-col .card:first-child{margin-top:0}
+.fx-tit{margin:0 0 12px;font-size:15px}
+.fx-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.fx-campos label{display:flex;flex-direction:column;gap:5px;margin:0;font-size:12.5px}
+.fx-campos label small{color:var(--mut);font-weight:400}
+.fx-largo{grid-column:1/-1}
+.fx-linha{display:flex;gap:6px}
+.fx-linha input{flex:1;min-width:0}
+.fx-ico{width:44px;min-height:44px;padding:0;display:grid;place-items:center;flex:none}
+.fx-previa{display:block;margin:14px auto 0;width:180px;height:180px;border-radius:10px;border:1px solid var(--line);image-rendering:pixelated}
+.fx-gerar{width:100%;min-height:48px;font-size:15px;font-weight:600}
+.fx-ok-box{border-color:var(--k-2fbf71)}
+.fx-uid{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.fx-uid span{color:var(--mut)}
+.fx-uid code{word-break:break-all;font-size:12px}
+.fx-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.fx-arq{cursor:pointer}
+.fx-rot{margin-top:4px}
+.fx-codigo{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--txt);resize:vertical}
+.fx-trecho{white-space:pre-wrap;margin:8px 0 0}
+.fx-st{margin:0 0 10px;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600}
+.fx-st-ok{color:var(--k-7fe0a5);background:var(--k-10281a)}
+.fx-st-erro{color:var(--k-ff9aa8);background:var(--k-5a2330)}
+html[data-tema=claro] .fx-st-erro{background:#fde8eb}
+.fx-st-aviso{color:var(--k-ffc77a);background:var(--k-3a2a12);font-weight:500}
+.fx-msg{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--mut);margin:0 0 8px;word-break:break-word}
+.fx-linha-res{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.fx-linha-res span{color:var(--mut)}
+.fx-linha-res b{font-weight:600;text-align:right}
+.fx-ok{color:var(--k-7fe0a5)}
+.fx-erro{color:var(--k-ff9aa8)}
+.fx-mut{color:var(--mut);font-weight:400!important;font-size:13px}
+@media(max-width:900px){.fx-col.fx-lado{position:static}.fx-uid{grid-template-columns:1fr auto}.fx-uid span{grid-column:1/-1}}
+input[type=date],input[type=time]{width:100%;box-sizing:border-box;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:15px;min-height:44px;color-scheme:inherit}
+input[type=date]:focus,input[type=time]:focus{outline:0;border-color:var(--acc)}
+.fx-copiar{min-height:30px;padding:0 10px;font-size:12px}

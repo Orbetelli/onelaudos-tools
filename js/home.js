@@ -30,7 +30,13 @@ const Home = {
               topicos: ['Geral e implantação', 'Importar CSV/Excel', 'Exportar', 'Mensagem pronta'], pronto: true },
             { rota: 'assinatura', icone: '✍️', titulo: 'Gerador de assinatura',
               descricao: 'Monta a assinatura do médico a partir de uma imagem: remove o fundo, ajusta o contraste e acrescenta nome, registro e RQE.',
-              topicos: ['Remover fundo', 'Assinatura dupla', 'Arrastar para posicionar', 'Baixar PNG'], pronto: true }
+              topicos: ['Remover fundo', 'Assinatura dupla', 'Arrastar para posicionar', 'Baixar PNG'], pronto: true },
+            { rota: 'gerar-dicom', icone: '🩻', titulo: 'Gerar DICOM de teste',
+              descricao: 'Cria um arquivo .dcm com imagem padrão e dados fictícios para testar o envio ao PACS ou ao Router, sem usar exame de paciente.',
+              topicos: ['Arquivo .dcm', 'Accession Number', 'Study Instance UID', 'Modalidade'], pronto: true },
+            { rota: 'validador-xml', icone: '🧾', titulo: 'Validador de XML',
+              descricao: 'Confere se o XML está bem-formado e encontra problemas de encoding e acentuação (UTF-8, ISO-8859-1, Ã£ no lugar de ã).',
+              topicos: ['XML bem-formado', 'Encoding UTF-8', 'Acentuação corrompida', 'Cópia corrigida'], pronto: true }
         ]},
         { titulo: 'Documentação', itens: [
             { rota: 'portal', icone: '🖥️', titulo: 'Portal (tutorial)',
@@ -54,11 +60,11 @@ const Home = {
     // Colunas do Início (na ordem do menu)
     colunas: [
         { titulo: 'Painéis', icone: 'paineis', rotas: ['atendimento', 'implantacao', 'contratos'] },
-        { titulo: 'Ferramentas', icone: 'ferramentas', rotas: ['senhas', 'assinatura', 'diagnostico', 'downloads'] },
+        { titulo: 'Ferramentas', icone: 'ferramentas', rotas: ['senhas', 'assinatura', 'diagnostico', 'gerar-dicom', 'validador-xml', 'downloads'] },
         { titulo: 'Guias', icone: 'guias', rotas: ['guia', 'portal', 'padronizacao', 'suporte', 'instalacao', 'glossario'] }
     ],
     nomes: { atendimento: 'Atendimento', implantacao: 'Implantação', contratos: 'Contratos', senhas: 'Gerador de senhas', assinatura: 'Gerador de assinatura',
-             diagnostico: 'Diagnóstico de rede', downloads: 'Downloads', guia: 'Guia rápido', portal: 'Portal (tutorial)', padronizacao: 'Padronização',
+             diagnostico: 'Diagnóstico de rede', 'gerar-dicom': 'Gerar DICOM de teste', 'validador-xml': 'Validador de XML', downloads: 'Downloads', guia: 'Guia rápido', portal: 'Portal (tutorial)', padronizacao: 'Padronização',
              suporte: 'Sup 1 e Sup 2', instalacao: 'Instalação', glossario: 'Glossário' },
     atalhos: [['Gerar senha', '#/senhas'], ['Exames não sobem', '#/guia/exames-nao-sobem'], ['Diagnóstico de rede', '#/diagnostico'], ['Glossário', '#/glossario']],
     icones: {
