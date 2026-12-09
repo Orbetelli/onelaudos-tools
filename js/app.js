@@ -35,6 +35,7 @@ const rotas = {
   implantacao: () => ImplantacaoPagina.render(app),
   'gerar-dicom': () => DicomGerador.render(app),
   'validador-xml': () => XmlValidador.render(app),
+  'logo-unidade': () => LogoUnidade.render(app),
   downloads
 };
 

@@ -36,7 +36,10 @@ const Home = {
               topicos: ['Arquivo .dcm', 'Accession Number', 'Study Instance UID', 'Modalidade'], pronto: true },
             { rota: 'validador-xml', icone: '🧾', titulo: 'Validador de XML',
               descricao: 'Confere se o XML está bem-formado e encontra problemas de encoding e acentuação (UTF-8, ISO-8859-1, Ã£ no lugar de ã).',
-              topicos: ['XML bem-formado', 'Encoding UTF-8', 'Acentuação corrompida', 'Cópia corrigida'], pronto: true }
+              topicos: ['XML bem-formado', 'Encoding UTF-8', 'Acentuação corrompida', 'Cópia corrigida'], pronto: true },
+            { rota: 'logo-unidade', icone: '🖼️', titulo: 'Logo da unidade',
+              descricao: 'Gera a logo no padrão 200 × 200 do painel da unidade: importa a logo que a unidade já tem ou cria uma simples com o nome ou as iniciais.',
+              topicos: ['200 × 200', 'Importar logo', 'Fundo transparente', 'Iniciais'], pronto: true }
         ]},
         { titulo: 'Documentação', itens: [
             { rota: 'portal', icone: '🖥️', titulo: 'Portal (tutorial)',
@@ -60,11 +63,11 @@ const Home = {
     // Colunas do Início (na ordem do menu)
     colunas: [
         { titulo: 'Painéis', icone: 'paineis', rotas: ['atendimento', 'implantacao', 'contratos'] },
-        { titulo: 'Ferramentas', icone: 'ferramentas', rotas: ['senhas', 'assinatura', 'diagnostico', 'gerar-dicom', 'validador-xml', 'downloads'] },
+        { titulo: 'Ferramentas', icone: 'ferramentas', rotas: ['senhas', 'assinatura', 'diagnostico', 'gerar-dicom', 'validador-xml', 'logo-unidade', 'downloads'] },
         { titulo: 'Guias', icone: 'guias', rotas: ['guia', 'portal', 'padronizacao', 'suporte', 'instalacao', 'glossario'] }
     ],
     nomes: { atendimento: 'Atendimento', implantacao: 'Implantação', contratos: 'Contratos', senhas: 'Gerador de senhas', assinatura: 'Gerador de assinatura',
-             diagnostico: 'Diagnóstico de rede', 'gerar-dicom': 'Gerar DICOM de teste', 'validador-xml': 'Validador de XML', downloads: 'Downloads', guia: 'Guia rápido', portal: 'Portal (tutorial)', padronizacao: 'Padronização',
+             diagnostico: 'Diagnóstico de rede', 'gerar-dicom': 'Gerar DICOM de teste', 'validador-xml': 'Validador de XML', 'logo-unidade': 'Logo da unidade', downloads: 'Downloads', guia: 'Guia rápido', portal: 'Portal (tutorial)', padronizacao: 'Padronização',
              suporte: 'Sup 1 e Sup 2', instalacao: 'Instalação', glossario: 'Glossário' },
     atalhos: [['Gerar senha', '#/senhas'], ['Exames não sobem', '#/guia/exames-nao-sobem'], ['Diagnóstico de rede', '#/diagnostico'], ['Glossário', '#/glossario']],
     icones: {
