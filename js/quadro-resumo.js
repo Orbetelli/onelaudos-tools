@@ -79,7 +79,7 @@ var QuadroResumo = (function () {
     }
 
     function ler(grade) {
-        var q = { contatos: {}, precos: [], servico: [], extras: [], links: [], obs: [] };
+        var q = { contatos: {}, precos: [], servico: [], extras: [], links: [], obs: [], _sel: {} };
         var bloco = null, colsExame = null, colsTabela = null;
         var ok = function (v) { return limpo(v) !== ''; };
 
@@ -121,14 +121,22 @@ var QuadroResumo = (function () {
                         if (campo && campo !== 'cpf') { var val = depois(i); if (val && !ROTULO_CONTATO[chave(val)]) c[campo] = val; }
                     });
                     break;
-                case 'armazenamento': case 'liberacao': case 'servico':
-                    // Opção marcada com "X": a primeira célula com texto depois do X
+                case 'armazenamento': case 'liberacao':
+                    // Opções (PADRÃO / ACORDADO) em linhas diferentes; o "x" marca a escolhida.
+                    // O detalhe fica numa célula mesclada que pode estar em qualquer linha do bloco.
+                    var st = q._sel[bloco] = q._sel[bloco] || { opc: '', det: [] };
+                    resto.forEach(function (i, n) {
+                        var k = chave(linha[i]);
+                        if (k === 'x') { var prox = resto[n + 1]; if (prox !== undefined && chave(linha[prox]) !== 'x') st.opc = limpo(linha[prox]); return; }
+                        if (/^(padrao|acordado)$/.test(k)) return;
+                        st.det.push(limpo(linha[i]));
+                    });
+                    break;
+                case 'servico':
                     resto.forEach(function (i, n) {
                         if (chave(linha[i]) !== 'x') return;
                         var prox = resto[n + 1]; if (prox === undefined || chave(linha[prox]) === 'x') return;
-                        var opc = limpo(linha[prox]), det = resto.slice(n + 2).map(function (j) { return limpo(linha[j]); }).filter(function (t) { return chave(t) !== 'x' && chave(t) !== chave(opc); }).join(' ');
-                        if (bloco === 'servico') q.servico.push(opc);
-                        else q[bloco] = opc + (det ? ' (' + det + ')' : '');
+                        q.servico.push(limpo(linha[prox]));
                     });
                     break;
                 case 'exames':
@@ -174,6 +182,12 @@ var QuadroResumo = (function () {
             }
         });
 
+        ['armazenamento', 'liberacao'].forEach(function (b) {
+            var st = q._sel[b]; if (!st || !st.opc) return;
+            var det = st.det.filter(function (t) { return chave(t) !== chave(st.opc); }).join(' ');
+            q[b] = st.opc + (det ? ' (' + det + ')' : '');
+        });
+        delete q._sel;
         // Cidade / UF: "Belém – PA", "Belém/PA", "Belém - PA"
         if (q.cidade_uf) {
             var m = q.cidade_uf.match(/^(.*?)[\s]*[-–—\/][\s]*([A-Za-z]{2})$/);
